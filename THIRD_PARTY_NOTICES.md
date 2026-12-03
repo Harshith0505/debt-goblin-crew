@@ -35,3 +35,7 @@ The gesture ritual downloads `hand_landmarker.task` at runtime from `storage.goo
 ## Trademarks
 
 Debt Goblin is an original design inspired by 1990s handheld virtual pets. It is not affiliated with, sponsored by, or endorsed by Bandai or any owner of the Tamagotchi trademarks. "Tamagotchi" is a trademark of its owner. The in-app device name GOBLINTCHI is an original name. No Tamagotchi artwork, sprites, sounds, or logos are used; all pet and device art is drawn in code.
+
+## Crew edition additions
+
+Debt Goblin, Kiro Crew Edition is derived from https://github.com/Harshith0505/kiroween at `3ca073069bd63a24878d1d59c46112f609180be4` (MIT, same author). The component list above is carried over from that commit and the Crew edition adds no new runtime dependency. The Crew bundle `ui/dist/index.mjs` embeds the same third-party code (React is provided by the Kiro Crew host and is not bundled). `@kirocrew/app-sdk` is provided by the host and is used through a type declaration only (`src/crew/kirocrew-app-sdk.d.ts`). `scripts/gen-licenses.mjs` regenerates `public/licenses/THIRD-PARTY-LICENSES.txt`.
