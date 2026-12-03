@@ -57,7 +57,7 @@ Outcome: failed. The script downloaded, then stopped with `openssl is required t
 
 ## Implementation (FEAT-002)
 
-Built from the facts above. Nothing in this section was run inside a Crew host: install, enable, page mount, agent name resolution and chat handoff are NOT VERIFIED. Typecheck, 488 unit tests, the standalone build and the Crew build pass.
+Built from the facts above. Nothing in this section was run inside a Crew host: install, enable, page mount, agent name resolution and chat handoff are NOT VERIFIED. Typecheck, 499 unit tests, the standalone build and the Crew build pass.
 
 | Piece | Where |
 | --- | --- |

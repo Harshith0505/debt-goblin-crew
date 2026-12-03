@@ -14,7 +14,7 @@ https://github.com/Harshith0505/debt-goblin-crew
 
 ## Description
 
-Debt Goblin is a local-first spending game. You load a ledger (fictional demo data or your own CSV), and a pixel creature grows traits such as horns or extra eyes when deterministic rules match your spending. Each trait comes with its evidence. The Crew edition packages the app for Kiro Crew and adds a chat with a read-only agent and an on-device report.
+Debt Goblin is a local-first spending game. You load a ledger (fictional demo data or your own CSV), and a pixel creature grows traits such as horns or extra eyes when deterministic rules match your spending. Each trait comes with its evidence. The Crew edition packages the app for Kiro Crew and adds a chat with an agent configured without write tools and instructed to be read-only and an on-device report.
 
 ## Native Crew functionality
 
@@ -46,7 +46,7 @@ I used Kiro to build the Crew edition: reading the KiroCrew SDK docs and source,
 Requires Kiro Crew 0.15.0 or newer (taken from the docs, not tested on older releases).
 
 ```bash
-kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
+kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew
 kirocrew app enable debt-goblin
 ```
 
@@ -64,7 +64,7 @@ Limitations: camera hand tracking is expected to fall back in Crew because Media
 
 ## Devpost bonus-prize answer (copy-ready)
 
-> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from spending, with an optional agent. The part I care about is that the agent never sees a ledger. Talk to Your Goblin shows the exact message first, needs explicit consent, and sends only aggregated numbers the engine already calculated, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. The agent is read-only and has no route to the data. Haunting Reports are generated on the device and exported as Markdown. The app ships an app.json, a committed UI bundle, an agent, a skill, and no requested permissions. I used Kiro to read the Crew SDK, write specs and steering, and build and test it: 499 tests pass, plus builds and browser checks. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose, and I could not run it inside Kiro Crew in my build environment, so runtime behaviour is unverified. I provide exact install and verification steps for a Mac. I make no claims about users or financial outcomes.
+> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from spending, with an optional agent. The part I care about is that the agent never sees a ledger. Talk to Your Goblin shows the exact message first, needs explicit consent, and sends only aggregated numbers the engine already calculated, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. The agent is configured without write tools and instructed to be read-only (host enforcement of that is not verified), and the app gives it no route to the data. Haunting Reports are generated on the device and exported as Markdown. The app ships an app.json, a committed UI bundle, an agent, a skill, and no requested permissions. I used Kiro to read the Crew SDK, write specs and steering, and build and test it: 499 tests pass, plus builds and browser checks. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose, and I could not run it inside Kiro Crew in my build environment, so runtime behaviour is unverified. I provide exact install and verification steps for a Mac. I make no claims about users or financial outcomes.
 
 ## Short demo script
 

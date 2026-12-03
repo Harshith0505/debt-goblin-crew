@@ -74,7 +74,7 @@ export function TalkPanel({ state, d, agent }: ViewProps & { agent: AgentAccess 
 
       <fieldset className="dgcrew-fieldset">
         <legend>2. Choose what the goblin may see</legend>
-        <p className="small">Always included: totals, budget use, creature health and corruption. Never included: merchant names, transaction descriptions, individual purchases, dates of purchases, places, or the creature's name.</p>
+        <p className="small">Always included: totals, budget use, creature health and corruption. Never included by the app: merchant names, transaction descriptions, individual purchases, dates of purchases, places, or the creature's name. Text you type yourself (your question and custom category names) is sent as written, so check the message below before you consent.</p>
         <label className="check">
           <input type="checkbox" checked={opts.categories} onChange={() => toggle('categories')} /> Category totals
         </label>

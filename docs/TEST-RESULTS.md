@@ -8,7 +8,7 @@ Environment: Node v22.23.4, Linux sandbox, Playwright Chromium headless shell 15
 | --- | --- | --- |
 | `npm run typecheck` | PASS | `tsc --noEmit`, no errors |
 | `npx vitest run` (timeout 600 s) | PASS | 56 files, 499 tests, about 33 s. Includes the original suite (468 tests at baseline) plus Crew tests |
-| `npm run build` | PASS | Standalone build, then Crew bundle `ui/dist/index.mjs` (3,869,940 bytes). Only warning: chunk over 500 kB (globe.gl) |
+| `npm run build` | PASS | Standalone build, then Crew bundle `ui/dist/index.mjs` (3,870,083 bytes). Only warning: chunk over 500 kB (globe.gl) |
 | `npm run smoke` | PASS | Standalone build, Playwright, 0 console errors, 0 failed requests. Rewrites `docs/screenshots/*.png` |
 | `npm run browser-checks` | PASS | 12 of 12 checks at 390x844 and 1280x800 (below). Standalone build only |
 | `npm run verify:release` | FAIL (not applicable) | Inherited script reads removed `vercel.json` (`ENOENT`). Not adapted |
@@ -31,13 +31,13 @@ Environment: Node v22.23.4, Linux sandbox, Playwright Chromium headless shell 15
 | Prompt injection via imported descriptions | PASS | `crew-evidence.test.ts` (property tests), `context.test.ts` |
 | Read-only agent | PASS (config) | Config tests. Tool-level enforcement by the host: NOT VERIFIED |
 | Unavailable agent handling | PASS | `TalkPanel.test.tsx`, `CrewApp.test.tsx` |
-| Camera and microphone fallbacks | PASS (inherited tests) | `src/interaction/*.test.ts` from the original; unchanged code |
-| WebGL fallback | PASS (inherited tests) | `src/atlas/AtlasView.test.tsx` from the original; unchanged code |
+| Camera and microphone fallbacks | PASS (standalone only, inherited tests) | `src/interaction/*.test.ts` from the original; unchanged code |
+| WebGL fallback | PASS (standalone only, inherited tests) | `src/atlas/AtlasView.test.tsx` from the original; unchanged code |
 | Accessibility basics and responsive layout (standalone) | PASS | `npm run browser-checks`: no horizontal overflow, named controls, alt text, lang and title, keyboard focus, at 390 and 1280 wide |
 | Property-based tests | PASS | fast-check in the original suite and `crew-evidence.test.ts` |
 | Install, enable and open in Kiro Crew | NOT VERIFIED | Crew installer failed in the sandbox (no `openssl`, read-only root). See `docs/MAC-VERIFICATION.md` |
 | Consented chat inside Crew, agent behaviour | NOT VERIFIED | Needs Crew and a signed-in Kiro CLI |
-| `kirocrew app install ... --ref main` | NOT VERIFIED | Layout matches the CLI spec (see `docs/MAC-VERIFICATION.md`). Not executed |
+| `kirocrew app install ... --ref feat/debt-goblin-crew` | NOT VERIFIED | Layout matches the CLI spec (see `docs/MAC-VERIFICATION.md`). Not executed |
 | Hooks in `.kiro/hooks` | NOT VERIFIED | Imported from the original, not run here |
 
 ## Standalone browser checks (synthetic demo data)

@@ -86432,7 +86432,7 @@ function S7e({ state: e, d: t, agent: n }) {
 					/* @__PURE__ */ f("legend", { children: "2. Choose what the goblin may see" }),
 					/* @__PURE__ */ f("p", {
 						className: "small",
-						children: "Always included: totals, budget use, creature health and corruption. Never included: merchant names, transaction descriptions, individual purchases, dates of purchases, places, or the creature's name."
+						children: "Always included: totals, budget use, creature health and corruption. Never included by the app: merchant names, transaction descriptions, individual purchases, dates of purchases, places, or the creature's name. Text you type yourself (your question and custom category names) is sent as written, so check the message below before you consent."
 					}),
 					/* @__PURE__ */ p("label", {
 						className: "check",

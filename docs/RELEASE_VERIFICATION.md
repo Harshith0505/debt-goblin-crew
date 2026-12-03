@@ -1,5 +1,7 @@
 # Release verification
 
+> **Historical output from the original Debt Goblin repository (Harshith0505/kiroween), not from this tree.** None of the numbers below were produced here. `amplify.yml`, `deploy/` and `vercel.json` were removed, and `npm run verify:release` currently fails here (`ENOENT vercel.json`). For evidence about this build see `docs/TEST-RESULTS.md`.
+
 Branch `chore/submission-readiness`. All data in these runs is fictional.
 
 ## Status of the production release

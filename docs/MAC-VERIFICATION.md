@@ -13,7 +13,7 @@ Kiro Crew chat needs a signed-in Kiro CLI. Follow the [Kiro Crew installation do
 ## 2. Install from GitHub
 
 ```bash
-kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
+kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew
 ```
 Why this form fits the layout: the KiroCrew CLI spec says a git URL install clones the repository and installs the folder that holds `app.json`, and that `--ref` picks a branch or tag. `app.json` is at the repository root and the built bundle `ui/dist/index.mjs` is committed, so the app does not depend on the installer building it. This holds only after the work on `feat/debt-goblin-crew` is merged into `main`. Until then use `--ref feat/debt-goblin-crew`. This was read from documentation and not executed.
 

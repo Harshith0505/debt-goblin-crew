@@ -20,7 +20,7 @@ Derived from [Harshith0505/kiroween](https://github.com/Harshith0505/kiroween) a
 From GitHub:
 
 ```bash
-kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
+kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew
 kirocrew app enable debt-goblin
 ```
 
