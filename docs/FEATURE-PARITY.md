@@ -1,0 +1,35 @@
+# Feature parity checklist
+
+Baseline: original at `3ca0730`. "Status" values: `Imported` means the code and tests are present and pass at baseline. Crew adapter work is tracked in later features. Test files are under `src/` next to the module.
+
+Baseline results (this tree, Node v22.23.4): `npm run typecheck` pass, `npx vitest run` 51 files / 468 tests pass, `npm run build` pass.
+
+| # | Feature | Source files | Test coverage | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Integer-cent finance engine, strict CSV parse, debit/credit mapping | `src/finance/{csv,parse,types,index}.ts` | `src/finance/*.test.ts` (property tests) | Imported |
+| 2 | Duplicate detection, time-aware refund matching, transfers excluded | `src/finance/{dedupe,analysis}.ts` | `src/finance/*.test.ts` | Imported |
+| 3 | Categorization and demo (fictional) data | `src/finance/{categorize,demoData}.ts` | `src/finance/*.test.ts` | Imported |
+| 4 | Spending-driven mutations with evidence receipts | `src/mutation/*`, `src/ui/{Receipts,CaseFile}.tsx` | `src/mutation/*.test.ts`, UI tests | Imported |
+| 5 | Grimoire and Haunting Report share card (no merchants, amounts, dates) | `src/grimoire/*`, `src/ui/HauntingCard.tsx` | `src/grimoire/*.test.ts` | Imported |
+| 6 | Living pet simulation (never dies) | `src/pet/index.ts` | `src/pet/*.test.ts` | Imported |
+| 7 | Personality dialogue, scare events, Possession Lunge | `src/dialogue/*`, `src/events/index.ts`, `src/ui/{PossessionLunge.tsx,lunge.ts}` | `src/dialogue/*.test.ts`, `src/events/*.test.ts` | Imported |
+| 8 | Retro console renderer and sprites | `src/render/*`, `src/ui/{Monitor,PetCanvas,Vitals,room}.*` | `src/render/*.test.ts` | Imported |
+| 9 | Parallel Universe what-if (never touches real ledger) | `src/parallel/index.ts`, `src/ui/ParallelView.tsx` | `src/parallel/*.test.ts` | Imported |
+| 10 | Exorcism ritual (typed, spoken, palm gesture) | `src/ritual/index.ts`, `src/ui/RitualView.tsx`, `src/interaction/*` | `src/ritual/*.test.ts`, `src/interaction/*.test.ts` | Imported |
+| 11 | Optional camera and microphone with consent | `src/interaction/{gesture,speech,voice,audio}.ts`, `src/ui/privacy.ts` | `src/interaction/*.test.ts` | Imported |
+| 12 | Haunted Atlas, WebGL globe and Lite map fallback | `src/atlas/{AtlasView,GlobeGL,LiteGlobe,aggregate,gazetteer,projection,scene}.*` | `src/atlas/AtlasView.test.tsx`, `aggregate.test.ts` | Imported |
+| 13 | Goblin Wrapped, seven cards, PNG summary | `src/atlas/{Wrapped.tsx,wrapped.ts}` | `src/atlas/Wrapped.test.tsx` | Imported |
+| 14 | Local storage, export JSON, Delete all data, cross-tab coordination | `src/storage/*`, `src/ui/{Recovery,state}.*` | `src/storage/*.test.ts`, UI tests | Imported |
+| 15 | Onboarding, quick demo, own CSV import with preview | `src/ui/{Onboarding,forms}.tsx` | UI tests | Imported |
+| 16 | Add expense, Ledger filters, location editor | `src/ui/{Views,LocationEditor}.tsx` | UI tests | Imported |
+| 17 | Settings: voice, horror intensity, reduced motion, Calm, larger text | `src/ui/{App,Views}.tsx` | UI tests | Imported |
+| 18 | Accessibility (focus trap, Escape, landmarks, no fast flashing) | `src/ui/{useFocusTrap,Notices,EscapeFx}.*` | UI tests | Imported |
+| 19 | Mini game | `src/ui/MiniGame.tsx` | UI tests | Imported |
+| 20 | Third-party license generation | `scripts/gen-licenses.mjs` | `src/licenses.test.ts` | Imported |
+| 21 | Release verification and smoke scripts | `scripts/{verify-release,smoke}.mjs` | Playwright, run by hand | Imported, needs Crew adaptation (see SOURCE-ATTRIBUTION.md) |
+| 22 | Talk to Your Goblin agent chat | n/a | n/a | New, later feature |
+| 23 | Crew-hosted Haunting Reports | n/a | n/a | New, later feature |
+| 24 | Privacy and consent safeguards for agent access | n/a | n/a | New, later feature |
+| 25 | Crew packaging (`app.json`, agents, skills, UI bundle) | n/a | n/a | New, later feature |
+
+Row 1-21 file groups were mapped from the source tree layout and README feature list; per-test-file mapping uses the co-located `*.test.*` convention and was not audited test by test.
