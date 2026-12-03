@@ -9,13 +9,17 @@
     "predev": "node scripts/copy-mediapipe.mjs",
     "prebuild": "node scripts/copy-mediapipe.mjs && node scripts/gen-licenses.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --config vite.crew.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
     "sync-csp": "node scripts/sync-csp.mjs",
-    "verify:release": "node scripts/verify-release.mjs"
+    "verify:release": "node scripts/verify-release.mjs",
+    "build:web": "tsc --noEmit && vite build",
+    "build:crew": "tsc --noEmit && vite build --config vite.crew.config.ts",
+    "prebuild:crew": "node scripts/gen-licenses.mjs",
+    "prebuild:web": "node scripts/copy-mediapipe.mjs && node scripts/gen-licenses.mjs"
   },
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.0",

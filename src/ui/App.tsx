@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { generateLine, buildIncidentReport, PERSONALITIES } from '../dialogue';
 import { rollEvents } from '../events';
 import type { GameEvent } from '../events';
@@ -16,6 +17,7 @@ import { PetCanvas } from './PetCanvas';
 import { Onboarding } from './Onboarding';
 import { AddExpenseForm } from './forms';
 import { GrimoireView, InspectView, InteractView, LedgerView, SettingsView, StatusView } from './Views';
+import type { ViewProps } from './Views';
 import { ParallelView } from './ParallelView';
 import { RitualView } from './RitualView';
 import { EscapeFx } from './EscapeFx';
@@ -38,7 +40,17 @@ import './console.css';
 import './screens.css';
 import './haunt.css';
 
-type View = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'atlas' | 'settings';
+type BuiltInView = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'atlas' | 'settings';
+type View = BuiltInView | (string & {});
+
+/** An extra tab and panel supplied by a host (the Crew edition adds Talk to Your Goblin and Haunting Reports). Read-only: it receives state and derived numbers, never a setter. */
+export interface ExtraView {
+  id: string;
+  label: string;
+  icon: IconName;
+  tip: string;
+  render: (p: ViewProps) => ReactNode;
+}
 
 /** The Haunted Atlas and its globe are a separate chunk, loaded only when the tab is opened. */
 const AtlasView = lazy(() => import('../atlas/AtlasView'));
@@ -59,7 +71,7 @@ const SCENERY_LINES = {
   cabinet: ['INSERT DEBT TO CONTINUE. Kidding. Mostly.', 'That cabinet ate my last coin in 1994.', 'HIGH SCORE: whoever spent the least. Not you.', 'Player 2 has been waiting since the last payday.'],
 };
 
-const VIEW_TITLE: Record<View, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', atlas: 'Haunted Atlas', settings: 'Settings' };
+const VIEW_TITLE: Record<BuiltInView, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', atlas: 'Haunted Atlas', settings: 'Settings' };
 
 /** Each personality speaks in its own bubble style and label. */
 const BUBBLE_LABEL: Record<string, string> = {
@@ -70,13 +82,16 @@ const BUBBLE_LABEL: Record<string, string> = {
   'corporate-lich': 'Memo from the Lich',
 };
 
+const NO_VIEWS: readonly ExtraView[] = [];
+
 interface LungeState {
   line: string;
   mode: 'full' | 'still';
   origin: DOMRect | null;
 }
 
-export function App({ store: injected }: { store?: DataStore }) {
+/** `storageKey` is the saved-game key, so a host can keep its own namespace. `extraViews` adds read-only tabs. */
+export function App({ store: injected, storageKey = 'debt-goblin:v1', extraViews = NO_VIEWS }: { store?: DataStore; storageKey?: string; extraViews?: readonly ExtraView[] }) {
   const store = useMemo(() => injected ?? browserStore(), [injected]);
   const [game, setGameRaw] = useState<GameState>(() => fromAppData(store.load(), Date.now()));
   const [skippedRows] = useState(() => store.skippedRows());
@@ -316,7 +331,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       }
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key.startsWith('debt-goblin:v1')) sync();
+      if (e.key === null || e.key.startsWith(storageKey)) sync();
     };
     const onVisible = () => document.visibilityState === 'visible' && sync();
     window.addEventListener('storage', onStorage);
@@ -327,7 +342,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       window.removeEventListener('focus', sync);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [store, adoptMerged, onDeletedElsewhere]);
+  }, [store, storageKey, adoptMerged, onDeletedElsewhere]);
 
   useEffect(() => {
     setMuted(game.settings.muted);
@@ -658,6 +673,12 @@ export function App({ store: injected }: { store?: DataStore }) {
               {t.label}
             </button>
           ))}
+          {extraViews.map((t) => (
+            <button key={t.id} type="button" title={t.tip} className={`tab ${view === t.id ? 'on' : ''}`} aria-current={view === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              <Icon name={t.icon} />
+              {t.label}
+            </button>
+          ))}
         </nav>
       </header>
       <main id="main" className={`layout ${view === 'atlas' ? 'atlas-open' : ''}`}>
@@ -799,7 +820,7 @@ export function App({ store: injected }: { store?: DataStore }) {
             <p className="trail">
               <span className="trail-root">Console</span>
               <span aria-hidden> / </span>
-              <span className="trail-here">{VIEW_TITLE[view]}</span>
+              <span className="trail-here">{(VIEW_TITLE as Record<string, string>)[view] ?? extraViews.find((x) => x.id === view)?.label ?? ''}</span>
             </p>
             {view !== 'status' && (
               <button type="button" className="btn tiny alt back" onClick={backToConsole} title="Return to the status overview next to the creature">
@@ -879,6 +900,7 @@ export function App({ store: injected }: { store?: DataStore }) {
                 <AtlasView state={game} d={d} onNav={(v) => (v === 'csv' ? (go('ledger'), setCsvOpen(true)) : go(v as View))} />
               </Suspense>
             )}
+            {extraViews.map((x) => (view === x.id ? <div key={x.id}>{x.render({ state: game, d, today })}</div> : null))}
             {view === 'settings' && (
               <SettingsView
                 state={game}

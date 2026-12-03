@@ -6,6 +6,8 @@ import { downloadBackups } from './Recovery';
 
 interface Props {
   store: DataStore;
+  /** Saved-game key, when the host uses its own namespace. */
+  storageKey?: string;
   children: ReactNode;
 }
 
@@ -23,7 +25,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 
   private currentRaw(): string | null {
     try {
-      return localStorage.getItem(currentPrimaryKey(localStorage));
+      return localStorage.getItem(currentPrimaryKey(localStorage, this.props.storageKey));
     } catch {
       return null;
     }
