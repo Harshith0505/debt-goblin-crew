@@ -178,7 +178,7 @@ describe('haunting report properties', () => {
 
 describe('agent and skill configuration', () => {
   const manifest = JSON.parse(read('app.json'));
-  it('declares a read-only agent with no extra tool grants and a skill that treats data as untrusted', () => {
+  it('declares a agent config declares only the core tool grant (shape only) and a skill that treats data as untrusted', () => {
     const agent = JSON.parse(read(manifest.agents[0]));
     expect(agent.tools).toEqual(['@kirocrew-core']);
     for (const k of ['allowedTools', 'autoApprove', 'toolsSettings', 'mcpServers', 'hooks']) expect(agent[k], k).toBeUndefined();

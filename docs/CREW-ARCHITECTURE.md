@@ -81,7 +81,9 @@ When the SDK has no chat launcher, or the page is not the active one, the panel 
 
 ### Read-only claim, stated precisely
 
-The ledger, budgets and creature live in browser storage. The app exposes no API, backend or MCP tool, so the agent has no route to change them. The agent file declares `tools: ["@kirocrew-core"]` as the docs show and no `allowedTools` or `autoApprove`, so the user's normal approval rules apply to any tool call. The "no shell, no file writes" rule is in the prompt. Crew does not let an app bundle restrict that tool set, so it is not enforced at the tool level.
+The ledger, budgets and creature live in browser storage. The app exposes no API, backend or MCP tool, so the agent has no route to change them. The agent file declares `tools: ["@kirocrew-core"]` as the docs show and no `allowedTools` or `autoApprove`, so the user's normal approval rules are expected to apply to any tool call (expected, NOT VERIFIED in a Crew host). The "no shell, no file writes" rule is in the prompt. Crew does not let an app bundle restrict that tool set, so it is not enforced at the tool level.
+
+Accepted limitation: the typed question and custom category names are sent as written after consent (the consent panel warns about this). A category named after a merchant would leave the device once the user consents. No test covers this case.
 
 ### Weekly scheduled report: omitted
 
