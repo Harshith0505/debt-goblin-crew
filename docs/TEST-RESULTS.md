@@ -20,7 +20,7 @@ Environment: Node v22.23.4, Linux sandbox, Playwright Chromium headless shell 15
 | --- | --- | --- |
 | Manifest valid, referenced files exist | PASS | `src/crew/package.test.ts` |
 | Production UI bundle exists, host deps external, no second React | PASS | `package.test.ts`, `crew-evidence.test.ts` |
-| Agent and skill config, read-only, no extra tool grants | PASS | `package.test.ts`, `crew-evidence.test.ts` |
+| Agent and skill config shape (host enforcement NOT VERIFIED) | PASS | `package.test.ts`, `crew-evidence.test.ts` |
 | SDK compatibility (type declaration, launcher shim) | PASS (static) | `tsc`, `src/crew/CrewApp.test.tsx`. Against the real SDK: NOT VERIFIED |
 | Financial parity with the original | PASS | Engine files byte-identical by SHA-256 (`crew-evidence.test.ts`); original suite passes; optional live comparison runs when `../kiroween-src` exists |
 | Mutation determinism | PASS | fast-check, `crew-evidence.test.ts` |

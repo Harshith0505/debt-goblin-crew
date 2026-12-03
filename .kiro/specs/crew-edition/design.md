@@ -4,7 +4,7 @@
 ```
 app.json                 manifest
 assets/icon.png          store icon (rendered from public/favicon.svg)
-agents/debt-goblin.json  read-only agent, tools ["@kirocrew-core"]
+agents/debt-goblin.json  agent instructed to be read-only, tools ["@kirocrew-core"]
 skills/debt-goblin-finance/SKILL.md
 ui/dist/index.mjs        committed single-file ESM bundle (vite.crew.config.ts)
 src/crew/                Crew-only code

@@ -18,7 +18,7 @@ Debt Goblin, Kiro Crew Edition packages the original Debt Goblin web app (source
 3. THE context SHALL hold aggregated numbers only: no merchants, descriptions, locations, individual transactions or creature name.
 4. THE panel SHALL disclose model-provider processing and that deleting the ledger does not delete chat history.
 5. WHEN the agent or host is unavailable, THE panel SHALL show a clear message and the rest of the app SHALL keep working.
-6. THE agent SHALL be read-only: no shell, file write or network tool grant, and no API to the ledger.
+6. THE agent SHALL be configured with only `@kirocrew-core`, no `allowedTools` or `autoApprove`, and no API to the ledger, and SHALL be instructed to be read-only. Host tool enforcement is NOT VERIFIED, because the contents of `@kirocrew-core` were never inspected.
 
 ## R4 Prompt-injection resistance
 Imported transaction descriptions SHALL never enter the context. Free text that does (custom category names, engine sentences) SHALL be sanitised. The agent prompt and skill SHALL state that the context is data.
