@@ -70,7 +70,10 @@ describe('app.json', () => {
     expect(prompt).toMatch(/not shared/);
     expect(prompt).toMatch(/game, not financial advice; do not repeat it/);
     for (const k of ['gross_purchases_in_period', 'recurring_monthly_estimate', 'over_category_limit', 'hypothetical']) expect(prompt).toContain(k);
-    expect(new TextEncoder().encode(prompt).length).toBeLessThan(3000);
+    // Budget raised from 3000 to 3200 bytes for the short per-voice examples that make replies sound conversational.
+    expect(new TextEncoder().encode(prompt).length).toBeLessThan(3200);
+    expect(prompt).toMatch(/contractions/);
+    expect(prompt).toMatch(/never relist the summary/);
   });
 });
 
