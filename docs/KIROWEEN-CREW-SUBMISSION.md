@@ -1,5 +1,7 @@
 # Debt Goblin, Kiro Crew Edition: Kiroween submission notes
 
+**Independent audit (Codex), December 3, 2026, commit `fc2be62` (historical, before remediation):** 582 unit and component tests passed on Node 22.23.5 with case-sensitive APFS. See [TEST-RESULTS.md](TEST-RESULTS.md) and the [Mac checklist](MAC-VERIFICATION.md). The official [Kiroween rules](https://kiroween.devpost.com/rules) distinguish the Crew bonus repository from multiple standalone entries; organizers decide eligibility.
+
 ## Application name
 
 Debt Goblin, Kiro Crew Edition

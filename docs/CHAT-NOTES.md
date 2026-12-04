@@ -1,5 +1,7 @@
 # Talk to Goblin: chat notes (Kiro Crew 0.14.1)
 
+**December 3 independent audit:** the [ChatEmbed harness](../scripts/fixtures/real-embed-harness/README.md) builds the v0.14.1 UI and serves a synthetic transcript through a mocked gateway. Outcome: {185/185 PASS}. It cannot verify model output, real gateway tool enforcement or provider retention.
+
 Findings behind the "Goblin Confessional" chat tab. Host paths are relative to the KiroCrew v0.14.1 source tree. Items
 marked NOT VERIFIED were read from source but not run in a real Kiro Crew host.
 

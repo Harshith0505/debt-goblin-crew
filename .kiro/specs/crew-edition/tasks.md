@@ -24,3 +24,12 @@ Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed, or, for 
 - [x] T20 Fix the consent dialog stacking: the dialog is portalled to the app root; checked in the simulation (`docs/screenshots/parity/crew-sim-talk-consent.png`), not in a real host.
 - [x] T21 iMessage-style Talk to Goblin chat on the real `ChatEmbed`, layout fixes, conversational agent prompt (PR #5). Acceptance: `npx vitest run` 62 files, 582 tests; `npm run chat-layout-checks` 185 of 185 against the real `ChatEmbed` harness with a mock gateway and synthetic fixtures (recorded, not a native Crew run).
 - [ ] T22 Re-test the PR #5 chat in a real Kiro Crew host and capture native screenshots (`docs/SCREENSHOT-CHECKLIST.md`). NOT VERIFIED.
+
+## Independent audit (Codex), December 3, 2026, commit fc2be62
+
+Historical record from PR #6, run before remediation. Separate from the tasks above.
+
+- [x] Clean Node 22 build and 582 tests on case-sensitive APFS; rebuilt ESM matches the committed bundle.
+- [x] Tagged upstream ChatEmbed harness built; see [independent results](../../../docs/TEST-RESULTS.md) for outcome and simulation scope.
+- [ ] Complete native model reply, follow-up, permission and transcript checks on a signed-in Mac.
+- [ ] Fix the shared case-colliding filename separately if default macOS build support is required.

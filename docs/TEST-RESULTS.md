@@ -28,13 +28,26 @@ The other results in this file (`verify:release`, `browser-checks`, `chat-layout
 | `npm run chat-layout-checks -- --harness=<dir>` | 185 of 185 | Real Kiro Crew 0.14.1 `ChatEmbed`, mock gateway, synthetic fixture messages. Not a native host and not AI output (`docs/CHAT-NOTES.md`) |
 | `npm run smoke`, `npm run typecheck` | PASS | |
 
-### Independent audit (PENDING)
+### Independent audit (Codex)
 
-A separate independent audit is under way. Nothing below has been run or filled in. Add rows only from the auditor's own output.
+Historical record, December 3, 2026, run on commit `fc2be620f2760b1b1ed3e3a1c1bfc2ec1f7c6091` (`main`) **before remediation**. Later commits on `release/final-freeze` may change these outcomes. Environment: Node 22.23.5 on case-sensitive APFS, Playwright Chromium 159.0.8154.6. Node 26 exposes Web Locks in the unit environment, so the shared test that assumes Web Locks is absent also fails on that runtime.
 
 | Auditor | Date | Commit | Commands | Result |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| Codex (PR #6) | December 3, 2026 | `fc2be62` | `npm ci` | PASS; MediaPipe postinstall copied four files |
+| Codex | December 3, 2026 | `fc2be62` | `npm run typecheck` | PASS |
+| Codex | December 3, 2026 | `fc2be62` | `npx vitest run` | 582 PASS in 62 files |
+| Codex | December 3, 2026 | `fc2be62` | `npm run build` | PASS; the rebuilt Crew ESM matches the committed bundle byte for byte |
+| Codex | December 3, 2026 | `fc2be62` | `npm run verify:release` | 260 PASS, 1 FAIL, 0 SKIP; exit 1 (before remediation) |
+| Codex | December 3, 2026 | `fc2be62` | `npm run browser-checks` | 42 PASS on serial rerun; the concurrent run was 40 PASS and 2 Atlas comparison failures |
+| Codex | December 3, 2026 | `fc2be62` | `npm run smoke` | PASS (standalone Chromium) |
+| Codex | December 3, 2026 | `fc2be62` | `npm run chat-layout-checks -- --harness=<dgc-harness-dist>` | 185/185 PASS; upstream v0.14.1 ChatEmbed and CSS, mocked gateway |
+
+Default case-insensitive macOS checkout: typecheck and build failed with TS1149, and the Node 26 run had 570 pass and 12 fail (11 cascading from the casing issue, one Web Locks test assumption). [Native Mac verification](MAC-VERIFICATION.md) is separate.
+
+Native Crew 0.14.1 checks by the auditor: the installed CLI installed the committed package in an isolated profile. The real local gateway accepted individual app trust and enable and mounted onboarding in headless Chromium. Fictional hatching and console rendering passed. The native chat panel opened. The Haunting Report Markdown download passed in the actual gateway dashboard. A signed-in model reply, follow-up context, stale-context consent, tool restrictions, provider history and Electron-specific behavior remain pending manual verification.
+
+The release failure was the last console button row reaching y=804 at 1280x800. The upstream Python manifest check passed. The first simulated-host run reported Atlas style differences at both pane widths under concurrent load. The serial run passed all 42 checks, including both Atlas comparisons. The harness uses a fixed 1.5 second wait before snapshots, so treat this as a load-sensitive parity check and verify equivalent Atlas states on the Mac.
 
 ### Original website results (read-only reference, recorded by that repository)
 

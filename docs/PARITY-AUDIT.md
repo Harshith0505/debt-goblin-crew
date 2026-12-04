@@ -1,5 +1,7 @@
 # Parity audit: Debt Goblin website vs. the Kiro Crew 0.14.1 edition
 
+**Independent Git parity check (Codex), December 3, 2026, commit `fc2be62`:** finance, pet, mutations, dialogue, events, ritual, Parallel Universe, rendering, interaction and storage files are byte-identical to the pinned website source. Atlas implementation is identical; its data README differs. Shared UI differs only in `App.tsx` and `ErrorBoundary.tsx`. Crew adds its host adapter, chat, report and separate storage namespace. Browser results are in [TEST-RESULTS.md](TEST-RESULTS.md).
+
 Original: `Harshith0505/kiroween` at commit `3ca0730` (live at https://kiroween-lime.vercel.app/).
 Crew edition: this repository (`main`). The audit was written on the branch `feat/final-polish`, before the iMessage-style chat of PR #5. That change touches only Crew-only tabs, not the ten built-in tabs compared here.
 

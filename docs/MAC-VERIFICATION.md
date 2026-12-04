@@ -1,5 +1,7 @@
 # Verifying this pass inside Kiro Crew (macOS)
 
+**Independent audit (Codex), December 3, 2026, commit `fc2be62` (historical, before remediation):** the installed Kiro Crew 0.14.1 CLI installed the committed package in an isolated profile. The real local gateway accepted individual app trust and enable and mounted onboarding in headless Chromium. Fictional hatching and console rendering passed. The native chat panel opened. The Haunting Report Markdown download passed in the actual gateway dashboard. A signed-in model reply, provider history and Electron-specific behavior remain unverified, so use the steps below for those checks. In a fresh profile, finish or dismiss the Crew first-run import wizard before clicking the goblin onboarding controls. The ChatEmbed harness uses real upstream UI code but a mocked gateway.
+
 **What is already known.** On Kiro Crew 0.14.1 the user reported that install, enable, page render and real agent replies worked, for the version before this pass.
 
 **What changed since and has NOT been checked in a real host:** the host-isolation fix and pane viewport, the Goblin Confessional chat (consent dialog, follow-ups, stale block, send hold), the tool-less agent with `temporary` memory, the Haunting Report redesign, and the iMessage-style chat layout of PR #5. The owner has not yet re-tested PR #5 in a real host. The user also reported the app as much better on the real host, without details. The automated and simulated results are in `docs/TEST-RESULTS.md`; none of them is a native Crew run.

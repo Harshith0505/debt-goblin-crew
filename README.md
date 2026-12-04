@@ -210,6 +210,8 @@ No MCP servers or Kiro Powers were used by the shipped app (`includeMcpJson` is 
 
 Requires Kiro Crew `0.14.1` or newer and `git`.
 
+**macOS checkout caveat (independent audit, Codex):** Extensionless imports cannot reliably distinguish `src/atlas/Wrapped.tsx` from `src/atlas/wrapped.ts` on a case-insensitive volume. Build in a case-sensitive APFS workspace or on Linux. The hosted demo and the committed Crew bundle do not require judges to build from source.
+
 ```bash
 kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
 kirocrew app enable debt-goblin
@@ -258,6 +260,8 @@ Three kinds of evidence, kept apart:
 | `npm run browser-checks` | 42 PASS | Recorded, not rerun |
 | `npm run chat-layout-checks` | 185 of 185, real `ChatEmbed` harness, mock gateway, synthetic fixtures | Recorded, not rerun |
 | `npm run smoke` | PASS | Recorded, not rerun |
+
+**Independent audit (Codex), December 3, 2026, commit `fc2be62`, historical and from before remediation:** 582 unit and component tests passed; install, typecheck, build and smoke passed on Node 22.23.5 with case-sensitive APFS; `verify:release` was 260 passed and 1 failed; `browser-checks` were 42 of 42 on a serial rerun; chat layout checks were 185 of 185 with the real `ChatEmbed` and a mocked gateway. Native Crew 0.14.1 install, onboarding, chat panel rendering and the Haunting Report Markdown download passed. A signed-in native AI conversation, follow-up context, stale-context consent and tool restrictions remain pending manual verification.
 
 Details and the independent-audit table: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md). Mac steps: [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md). Hackathon requirements check: [docs/SUBMISSION-COMPLIANCE.md](docs/SUBMISSION-COMPLIANCE.md).
 
