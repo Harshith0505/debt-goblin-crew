@@ -29,11 +29,9 @@ than on the website (compare `standalone-status.png` with `crew-sim-status.png`)
 | `crew-sim-report.png` | No chat | Haunting Report tab after **Generate report**, top of a 1280x800 pane: Regenerate, Copy Markdown and Download Markdown, and the start of the Grimoire extract. At this pane size the panel scrolls inside itself, as on the website. |
 | `crew-sim-report-full.png` | No chat | The whole generated report in one capture, at a **900px pane** (one-column layout, where the page scrolls instead of the panel): spending overview with the budget bar, creature monitor, most-fed categories, mutation entries with evidence receipts, recovery suggestions, Grimoire questions, the what-if savings box (hypothetical), the closing remark and the collapsed Markdown version. |
 
-### Issue visible in `crew-sim-talk-consent.png`
+### Consent dialog stacking (fixed)
 
-The notices strip ("Mortimer evolved", Notices) and the "Mortimer is possessed" plate paint over the right side of the
-consent dialog. The dialog's backdrop has `z-index: 50`, but it is rendered inside `.panel-body` (`z-index: 1`) inside
-`.layout` (`z-index: 2`), while `.layout > .dock` and `.layout > .possession` have `z-index: 5`
-(measured by the script). The cause is the app's own stacking, not the simulated host CSS, so it is expected in
-native Crew too, though that is NOT VERIFIED. The fix belongs in `src/crew/TalkPanel.tsx` (for example render the
-dialog in a portal at the app root) and was out of scope for this documentation pass.
+An earlier capture showed the notices strip and the possession plate (`z-index: 5` inside `.layout`) painting over the
+consent dialog, because the dialog was rendered inside `.panel-body`. `src/crew/TalkPanel.tsx` now portals the dialog
+to the app root (`.app`), and the current `crew-sim-talk-consent.png` shows it above everything. Native Crew is
+NOT VERIFIED.

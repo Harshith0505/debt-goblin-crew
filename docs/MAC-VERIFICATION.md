@@ -29,7 +29,7 @@ Compare each tab with the website (https://kiroween-lime.vercel.app/ or `docs/sc
 - [ ] Add expense, Ledger, Parallel Universe, Haunted Atlas and Settings look like the website (inputs, selects, scrollbars, globe).
 - [ ] The tab row wraps under the logo (expected with eight tabs) and nothing overlaps.
 - [ ] Talk to Goblin: the goblin and your bubbles are readable in both the Crew light and dark themes.
-- [ ] Pressing a suggested question opens the consent dialog with your question, the summary, the three section checkboxes, the disclosures and a collapsed exact message. Nothing is sent before **Agree & send**. Note whether the notices strip or the possession plate covers the dialog (it does in the simulation).
+- [ ] Pressing a suggested question opens the consent dialog with your question, the summary, the three section checkboxes, the disclosures and a collapsed exact message. Nothing is sent before **Agree & send**. The dialog sits above the notices strip and the possession plate.
 - [ ] After **Agree & send**, the first reply arrives in the page, in the chosen personality, and quotes figures from the summary.
 - [ ] Follow-up: ask a second question by typing in the chat box. The answer uses the earlier numbers without a new share. (This checks that a `temporary` chat keeps follow-up context.)
 - [ ] Duplicate send: while the goblin is answering, send another message. Expected: it is refused, the text goes back into the box, and the "still answering" line shows. Only one turn runs.

@@ -21,4 +21,4 @@ Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed, or, for 
 - [x] T17 Haunting Report as a Grimoire page from the original components. Acceptance: `ReportPanel.test.tsx` in the same run.
 - [x] T18 Crew release checks in `verify:release`, including the real 0.14.1 Python `AppManifest.validate` (uv, Python 3.12); deflake the event-lunge scenarios. Acceptance: 261 PASS, 0 FAIL, 0 SKIP.
 - [ ] T19 Run the final pass in Kiro Crew (checklist in `docs/MAC-VERIFICATION.md`). NOT VERIFIED.
-- [ ] T20 Fix the consent dialog stacking: in the simulation the notices strip and possession plate paint over it (`docs/screenshots/parity/README.md`).
+- [x] T20 Fix the consent dialog stacking: the dialog is portalled to the app root; checked in the simulation (`docs/screenshots/parity/crew-sim-talk-consent.png`), not in a real host.

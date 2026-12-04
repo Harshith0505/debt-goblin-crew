@@ -115,7 +115,6 @@ node scripts/crew-sim-shots.mjs  # optional: simulated screenshots of the Crew-o
 ## Known limitations
 
 - This pass's UI is NOT VERIFIED in a real Crew host: chat row rendering and contrast, follow-up context in a `temporary` chat, the send hold while a turn runs, `excludedTools` at runtime, latency, and the lunge pane-offset correction.
-- In the simulation, the notices strip and the possession plate paint over the right side of the consent dialog (a stacking-order issue in the app, see [docs/screenshots/parity/README.md](docs/screenshots/parity/README.md)). Not fixed yet.
 - Host limits documented in [docs/PARITY-AUDIT.md](docs/PARITY-AUDIT.md): camera hand tracking cannot start (no MediaPipe WASM path, CSP `connect-src`, Electron denies video); the host forces reduced-motion animation durations and `[hidden]` with layered `!important`; pinch zoom is off on touch devices; the tab auto-scroll check reads the window width.
 - Eight tabs wrap onto their own row under the logo at a 1280px pane. This is intentional; shorter labels would avoid it.
 - No weekly scheduled report: a Crew cron cannot read the browser-only ledger.
