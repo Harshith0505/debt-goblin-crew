@@ -1,0 +1,10 @@
+/* Crew edition panels. Every rule lives under .dgcrew-* so nothing leaks into the host dashboard. */
+.dgcrew-fieldset { border: 1px solid var(--c-line); border-radius: var(--r-md); margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); background: rgba(21, 17, 29, 0.6); }
+.dgcrew-fieldset > legend { font-family: var(--font-pixel); font-size: 12px; letter-spacing: 0.06em; color: var(--c-lime); padding: 0 var(--sp-2); }
+.dgcrew-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.dgcrew-chips .btn.on { outline: 2px solid var(--c-lime); outline-offset: 1px; }
+.dgcrew-pre { max-height: 280px; overflow: auto; margin: var(--sp-2) 0; padding: var(--sp-3); white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: 12.5px; line-height: 1.5; color: var(--c-ghost); background: var(--c-lcd); border: 1px solid var(--c-line-2); border-radius: var(--r-md); }
+.dgcrew-pre:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+.dgcrew-md { max-height: 460px; }
+.dgcrew-alert { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-crimson); border-radius: var(--r-md); background: rgba(226, 57, 79, 0.1); color: var(--c-ink); }
+.dgcrew-consent { display: flex; gap: var(--sp-2); align-items: flex-start; margin: var(--sp-3) 0; font-weight: 600; }
