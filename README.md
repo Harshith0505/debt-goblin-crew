@@ -46,7 +46,7 @@ npm ci && npm run build
 kirocrew app install "$(pwd)" && kirocrew app enable debt-goblin
 ```
 
-To update, pull the latest, rebuild if you use a local clone, and run `kirocrew app install` again with the same source.
+To update a git-URL install, use the guidance the 0.14.1 installer prints (read from the v0.14.1 source, not executed): for a branch ref, `git -C <checkout> pull`, then `kirocrew app update debt-goblin`; for a tag ref, `git -C <checkout> fetch --depth 1 origin tag <tag>`, `git -C <checkout> checkout <tag>`, then `kirocrew app update debt-goblin`. The install command prints the checkout path. For a local clone, rebuild and run `kirocrew app update debt-goblin --source <dir>`.
 
 Then open Debt Goblin under Apps in the Crew sidebar.
 

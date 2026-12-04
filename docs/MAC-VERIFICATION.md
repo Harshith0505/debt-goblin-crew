@@ -34,7 +34,7 @@ kirocrew app enable debt-goblin
 ```
 Open the Kiro Crew dashboard. Debt Goblin should appear under Apps in the sidebar at `/apps/debt-goblin`.
 
-To update later, run the same `kirocrew app install` command again.
+To update a git-URL install, use the guidance the 0.14.1 installer prints (read from the v0.14.1 source, not executed): for a branch ref, `git -C <checkout> pull`, then `kirocrew app update debt-goblin`; for a tag ref, `git -C <checkout> fetch --depth 1 origin tag <tag>`, `git -C <checkout> checkout <tag>`, then `kirocrew app update debt-goblin`. The install command prints the checkout path. For a local clone, rebuild and run `kirocrew app update debt-goblin --source <dir>`.
 
 ## 5. Check list (use synthetic data only)
 
