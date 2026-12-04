@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -47,5 +49,51 @@ describe('committed Crew bundle', () => {
     expect(js).toMatch(/from "@kirocrew\/app-sdk"/);
     expect(js).not.toMatch(/react\.production|react-dom\.production|__SECRET_INTERNALS/);
     expect(js).toMatch(/export \{[^}]*as default/);
+  });
+});
+
+describe('Kiro Crew 0.14.1 compatibility', () => {
+  it('declares 0.14.1 as the minimum Crew version', () => {
+    expect(manifest.minKiroCrewVersion).toBe('0.14.1');
+  });
+
+  it('has links as a list of at most 6 {label, url} entries with https urls', () => {
+    expect(Array.isArray(manifest.links)).toBe(true);
+    expect(manifest.links.length).toBeGreaterThan(0);
+    expect(manifest.links.length).toBeLessThanOrEqual(6);
+    for (const l of manifest.links) {
+      expect(Object.keys(l).sort()).toEqual(['label', 'url']);
+      expect(typeof l.label).toBe('string');
+      expect(l.label.length).toBeGreaterThan(0);
+      expect(l.url).toMatch(/^https:\/\//);
+    }
+  });
+
+  it('only imports modules that the v0.14.1 host import map provides', () => {
+    const hostMap = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', '@kirocrew/app-sdk', '@kirocrew/app-sdk/ui', '@tanstack/react-query', 'lucide-react']);
+    const js = read(`ui/${manifest.ui.entry}`);
+    const specs = new Set<string>();
+    for (const m of js.matchAll(/(?:^|[;\n}])\s*(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?["']([^"']+)["']/g)) specs.add(m[1]);
+    for (const m of js.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) specs.add(m[1]);
+    expect(specs.size).toBeGreaterThan(0);
+    for (const s of specs) {
+      if (s.startsWith('data:') || s.startsWith('blob:')) continue;
+      expect(hostMap.has(s), `unexpected import ${s}`).toBe(true);
+    }
+  });
+
+  it('no longer mentions the old 0.15.0 minimum in docs, manifest or specs', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const files: string[] = [join(root, 'README.md'), join(root, 'app.json')];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const f = join(d, n);
+        if (statSync(f).isDirectory()) { if (n !== 'screenshots') walk(f); }
+        else if (/\.(md|json|txt)$/.test(n)) files.push(f);
+      }
+    };
+    walk(join(root, 'docs'));
+    walk(join(root, '.kiro'));
+    for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toContain('0.15.0');
   });
 });

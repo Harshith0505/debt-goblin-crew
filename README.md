@@ -12,19 +12,31 @@ Derived from [Harshith0505/kiroween](https://github.com/Harshith0505/kiroween) a
 
 ## Requirements
 
-- Kiro Crew `0.15.0` or newer (`minKiroCrewVersion` in `app.json`; taken from the SDK documentation, not tested on older releases).
+- Kiro Crew `0.14.1` or newer (`minKiroCrewVersion` in `app.json`). The manifest, SDK exports, agent and skill formats and bundle externals were checked against the v0.14.1 source (see [Compatibility with Kiro Crew 0.14.1](docs/CREW-ARCHITECTURE.md#compatibility-with-kiro-crew-0141)). Runtime behaviour in a real host is NOT VERIFIED.
 - To build locally: Node.js 22 and npm.
 
 ## Install
 
-From GitHub:
+Check your version first (expect `0.14.1` or newer):
 
 ```bash
-kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew
+kirocrew --version
+```
+
+From GitHub (use `--ref main` once the compatibility branch is merged; until then use `--ref fix/crew-0.14.1-compat`):
+
+```bash
+kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
+# until merged: kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref fix/crew-0.14.1-compat
+```
+
+Third-party apps must be trusted before they can be enabled (Settings, Security, Third-party apps, or the trust prompt). A new install is disabled. Then:
+
+```bash
 kirocrew app enable debt-goblin
 ```
 
-`app.json` is at the repository root and the UI bundle `ui/dist/index.mjs` is committed, which matches how the CLI installs a git URL (it installs the folder holding `app.json`). Third-party apps must be trusted before enabling. The command was checked against the Kiro Crew documentation and has not been run. It resolves to this layout only once the Crew work is on `main`.
+`app.json` is at the repository root and the UI bundle `ui/dist/index.mjs` is committed, so the git install needs no build. These commands were read from the v0.14.1 source and docs and have not been run.
 
 From a local clone:
 
@@ -33,6 +45,8 @@ git clone https://github.com/Harshith0505/debt-goblin-crew.git && cd debt-goblin
 npm ci && npm run build
 kirocrew app install "$(pwd)" && kirocrew app enable debt-goblin
 ```
+
+To update, pull the latest, rebuild if you use a local clone, and run `kirocrew app install` again with the same source.
 
 Then open Debt Goblin under Apps in the Crew sidebar.
 

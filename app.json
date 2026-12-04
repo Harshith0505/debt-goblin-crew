@@ -5,7 +5,7 @@
   "description": "A haunted retro pet whose mutations come from your real spending. Local-first ledger, deterministic math, and an optional goblin agent that only sees what you approve.",
   "author": "Harshith0505",
   "license": "MIT",
-  "minKiroCrewVersion": "0.15.0",
+  "minKiroCrewVersion": "0.14.1",
   "iconPath": "assets/icon.png",
   "tags": ["finance", "budgeting", "game", "privacy"],
   "highlights": [
@@ -13,7 +13,7 @@
     "Talk to Your Goblin: share an aggregated summary only after you read it and agree.",
     "Haunting Reports: a Markdown summary in your creature's voice, made on your device."
   ],
-  "links": { "source": "https://github.com/Harshith0505/debt-goblin-crew" },
+  "links": [{ "label": "Source", "url": "https://github.com/Harshith0505/debt-goblin-crew" }],
   "agents": ["agents/debt-goblin.json"],
   "skills": ["skills/debt-goblin-finance"],
   "ui": {

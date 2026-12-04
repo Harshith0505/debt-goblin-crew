@@ -8,14 +8,14 @@ Status: **NOT VERIFIED**. The sandbox this repository was built in could not ins
 curl -fsSL https://download.crew.kiro.dev/cli.sh | sh
 kirocrew --version
 ```
-Kiro Crew chat needs a signed-in Kiro CLI. Follow the [Kiro Crew installation docs](https://kiro.dev/docs/crew/installation/) if the script asks for anything else. `app.json` sets `minKiroCrewVersion` to `0.15.0`, which is taken from the SDK docs, not tested against an older release.
+Kiro Crew chat needs a signed-in Kiro CLI. Follow the [Kiro Crew installation docs](https://kiro.dev/docs/crew/installation/) if the script asks for anything else. `app.json` sets `minKiroCrewVersion` to `0.14.1`, checked against the v0.14.1 source. Expect `kirocrew --version` to print `0.14.1` or newer.
 
 ## 2. Install from GitHub
 
 ```bash
-kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew
+kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
 ```
-Why this form fits the layout: the KiroCrew CLI spec says a git URL install clones the repository and installs the folder that holds `app.json`, and that `--ref` picks a branch or tag. `app.json` is at the repository root and the built bundle `ui/dist/index.mjs` is committed, so the app does not depend on the installer building it. This holds only after the work on `feat/debt-goblin-crew` is merged into `main`. Until then use `--ref feat/debt-goblin-crew`. This was read from documentation and not executed.
+Until the compatibility branch is merged, use `--ref fix/crew-0.14.1-compat` instead of `main`. After the merge, use `main`. The v0.14.1 CLI clones the repository and installs the folder that holds `app.json` (`src/kiro_crew/cli_commands_app.py`, `src/kiro_crew/apps/git_install.py`). `app.json` is at the repository root and the built bundle `ui/dist/index.mjs` is committed, so the installer does not need to build it. Only https URLs are accepted. This was read from the source and not executed.
 
 ## 3. Or install from a local clone
 
@@ -28,11 +28,13 @@ kirocrew app install "$(pwd)"
 
 ## 4. Trust and enable
 
-Third-party apps are off by default. Trust this app (App Store trust prompt, or Settings, Security, Third-party apps), then:
+A new install is disabled, and third-party apps must be trusted first (`agent.apps_trusted`, Settings, Security, Third-party apps, see `docs/app-kit/publishing-guide.md` in v0.14.1). Then:
 ```bash
 kirocrew app enable debt-goblin
 ```
 Open the Kiro Crew dashboard. Debt Goblin should appear under Apps in the sidebar at `/apps/debt-goblin`.
+
+To update later, run the same `kirocrew app install` command again.
 
 ## 5. Check list (use synthetic data only)
 
@@ -50,6 +52,7 @@ Open the Kiro Crew dashboard. Debt Goblin should appear under Apps in the sideba
 
 | Check | Result (PASS / FAIL / NOT VERIFIED) | Notes |
 | --- | --- | --- |
+| `kirocrew --version` is 0.14.1 or newer | NOT VERIFIED | |
 | Install from GitHub | NOT VERIFIED | |
 | Enable and sidebar entry | NOT VERIFIED | |
 | Page mounts, styles scoped | NOT VERIFIED | |
