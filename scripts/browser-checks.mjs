@@ -332,7 +332,9 @@ async function parityChecks() {
     await sim.close();
   }
   writeFileSync(`${out}/style-diff${baseline ? '-baseline' : ''}.json`, JSON.stringify(report, null, 1) + '\n');
-  if (!baseline) writeFileSync(
+  // The README is maintained by hand once it exists (it also describes scripts/crew-sim-shots.mjs), so it is only
+  // written when missing.
+  if (!baseline && !existsSync(`${out}/README.md`)) writeFileSync(
     `${out}/README.md`,
     [
       '# Parity screenshots (SIMULATION)',
