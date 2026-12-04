@@ -186,8 +186,8 @@ describe('agent and skill configuration', () => {
     expect(agent.prompt).toMatch(/read-only/);
     expect(read('skills/debt-goblin-finance/SKILL.md')).toMatch(/data/i);
   });
-  it('requests no permissions and the built UI bundle exists and is non-trivial', () => {
-    expect(manifest.permissions).toEqual({ api: [], events: [], network: false, storage: false, cron: false });
+  it('requests only the chat permissions it uses and the built UI bundle exists and is non-trivial', () => {
+    expect(manifest.permissions).toEqual({ api: ['/api/chat'], chatLaunch: { keyPrefix: 'debt-goblin-', agents: ['debt-goblin'], memoryModes: ['persistent'] }, events: [], network: false, storage: false, cron: false });
     expect(existsSync(new URL('ui/dist/index.mjs', root))).toBe(true);
     expect(read('ui/dist/index.mjs').length).toBeGreaterThan(50_000);
   });

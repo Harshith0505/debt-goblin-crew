@@ -29,7 +29,12 @@
     "sidebar": { "section": "Apps", "order": 50 }
   },
   "permissions": {
-    "api": [],
+    "api": ["/api/chat"],
+    "chatLaunch": {
+      "keyPrefix": "debt-goblin-",
+      "agents": ["debt-goblin"],
+      "memoryModes": ["persistent"]
+    },
     "events": [],
     "network": false,
     "storage": false,

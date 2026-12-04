@@ -23,7 +23,7 @@ function seeded(key: string) {
 }
 
 const views = (launcher: null | { openDraft(m: string): Promise<void> }): ExtraView[] => [
-  { id: 'talk', label: 'Talk to Goblin', icon: 'talk', tip: 't', render: (p) => <TalkPanel {...p} agent={{ launcher, reason: launcher ? null : 'No host.' }} /> },
+  { id: 'talk', label: 'Talk to Goblin', icon: 'talk', tip: 't', render: (p) => <TalkPanel {...p} agent={{ launcher, conversation: null, reason: launcher ? null : 'No host.' }} /> },
   { id: 'report', label: 'Haunting Report', icon: 'eye', tip: 'r', render: (p) => <ReportPanel {...p} /> },
 ];
 

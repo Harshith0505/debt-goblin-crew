@@ -22,7 +22,7 @@ export default function DebtGoblinPage() {
   const agent = useAgentLauncher();
   const extraViews = useMemo<ExtraView[]>(
     () => [
-      { id: 'talk', label: 'Talk to Goblin', icon: 'talk', tip: 'Talk to Your Goblin: ask the native Kiro Crew agent about your numbers, after you review and approve what it sees', render: (p) => <TalkPanel {...p} agent={agent} /> },
+      { id: 'talk', label: 'Talk to Goblin', icon: 'talk', tip: 'Talk to Your Goblin: chat with the Debt Goblin agent about your numbers, after you review and approve what it sees', render: (p) => <TalkPanel {...p} agent={agent} /> },
       { id: 'report', label: 'Haunting Report', icon: 'eye', tip: 'Haunting Report: a written summary in your creature\'s voice, with Markdown copy and download', render: (p) => <ReportPanel {...p} /> },
     ],
     [agent],

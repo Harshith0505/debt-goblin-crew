@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoTransactions, summarize } from '../finance';
 import { defaultState, derive } from '../ui/state';
-import { buildAgentContext, buildChatMessage, sanitizeText, serializeContext } from './context';
+import { formatMoney } from '../util';
+import { ACTUAL_VS_HYPOTHETICAL_REMINDER, buildAgentContext, buildChatMessage, parseContextMessage, sanitizeText, serializeContext, summarizeContext } from './context';
 import { buildHauntingReportMarkdown } from './report';
 
 const NOW = Date.parse('2025-03-25T12:00:00Z');
@@ -85,5 +86,49 @@ describe('haunting report', () => {
     const b = buildHauntingReportMarkdown(buildAgentContext({ ...s, pet: { ...s.pet, personality: 'chaotic-goblin' } }, d));
     expect(a).toContain('Corporate Lich');
     expect(a).not.toBe(b);
+  });
+});
+
+describe('conversation helpers', () => {
+  it('summarizes with engine figures and keeps hypothetical savings separate', () => {
+    const { s, d } = demo();
+    const c = buildAgentContext(s, d);
+    const sum = summarizeContext(c);
+    expect(sum.actual.join('\n')).toContain(formatMoney(c.calculated.netSpendCents));
+    expect(sum.actual.join('\n')).toContain(`${c.calculated.budgetUsedPercent}%`);
+    expect(sum.actualTitle).toMatch(/actual spending/);
+    expect(sum.hypotheticalTitle).toMatch(/hypothetical, not money you saved/);
+    expect(sum.hypothetical.length).toBe(c.hypothetical!.scenarios.length + (c.hypothetical!.combined ? 1 : 0));
+    expect(sum.hypothetical.join('\n')).toContain(formatMoney(c.hypothetical!.scenarios[0].perMonthCents));
+    expect(sum.actual.join('\n')).not.toContain(formatMoney(c.hypothetical!.scenarios[0].perMonthCents) + ' a month');
+    expect(sum.mutations.length).toBe(c.calculated.mutations!.length);
+    expect(JSON.stringify(sum)).not.toContain('debt-goblin-context');
+  });
+
+  it('omits sections the person left out', () => {
+    const { s, d } = demo();
+    const sum = summarizeContext(buildAgentContext(s, d, { categories: false, mutations: false, simulations: false }));
+    expect(sum.categories).toEqual([]);
+    expect(sum.mutations).toEqual([]);
+    expect(sum.hypothetical).toEqual([]);
+  });
+
+  it('puts the actual-versus-hypothetical reminder and the fenced context in the outgoing message', () => {
+    const { s, d } = demo();
+    const c = buildAgentContext(s, d);
+    const m = buildChatMessage('Why?', c);
+    expect(m).toContain(ACTUAL_VS_HYPOTHETICAL_REMINDER);
+    expect(m).toContain('```debt-goblin-context\n' + serializeContext(c) + '\n```');
+  });
+
+  it('parses a context message and never throws on other text', () => {
+    const { s, d } = demo();
+    const parsed = parseContextMessage(buildChatMessage('Why horns?', buildAgentContext(s, d)));
+    expect(parsed?.question).toBe('Why horns?');
+    expect(parsed?.summary?.actual.length).toBeGreaterThan(0);
+    expect(parseContextMessage('hello there')).toBeNull();
+    expect(parseContextMessage(undefined)).toBeNull();
+    expect(parseContextMessage('```debt-goblin-context\n{not json\n```')).toEqual({ question: '', summary: null });
+    expect(parseContextMessage('```debt-goblin-context\nnull\n```')?.summary).toBeNull();
   });
 });
