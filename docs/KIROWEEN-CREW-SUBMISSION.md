@@ -43,7 +43,7 @@ I used Kiro to build the Crew edition: reading the KiroCrew SDK docs and source,
 
 ## Installation and judge testing
 
-Requires Kiro Crew 0.15.0 or newer (taken from the docs, not tested on older releases).
+Requires Kiro Crew 0.14.1 or newer (verified from the v0.14.1 source, not run in a Crew host).
 
 ```bash
 kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref feat/debt-goblin-crew

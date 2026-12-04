@@ -57,3 +57,16 @@ These checks run the standalone web build. They are not Kiro Crew evidence. Scre
 ## Limits of these tests
 
 The accessibility checks are structural (names, alt text, overflow, focus). They are not a full audit and did not use a screen reader or an automated rule engine such as axe. Tests of the Crew panels run in jsdom with a fake launcher, not the real Crew SDK.
+
+## Compatibility with Kiro Crew 0.14.1 (branch `fix/crew-0.14.1-compat`)
+
+Facts are verified from the v0.14.1 source (tag commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`), not by running Kiro Crew. Runtime in a Crew host stays NOT VERIFIED.
+
+| Command | Result | Detail |
+| --- | --- | --- |
+| `npm run typecheck` | PASS | no errors |
+| `timeout 600 npx vitest run` | PASS | 56 files, 503 tests (4 new compatibility tests in `src/crew/package.test.ts`), about 32 s |
+| `npm run build` | PASS | Standalone build, then `ui/dist/index.mjs` (3,870.08 kB). The rebuilt file is identical to the committed one. Its only imports are `react`, `react/jsx-runtime` and `@kirocrew/app-sdk` |
+| `npm run smoke` | PASS | Smoke test passed. Screenshots it rewrote were reverted, not part of this change |
+| v0.14.1 `AppManifest.from_dict(app.json).validate()` | PASS | returned `[]`, no "links" warning after the fix. `check_min_version`: minimum 0.14.1 is accepted, a minimum above 0.14.1 is refused |
+| `npm run verify:release` | FAIL (not applicable, not rerun) | Inherited script reads removed `vercel.json`. Not adapted |

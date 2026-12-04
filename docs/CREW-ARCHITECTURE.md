@@ -61,7 +61,7 @@ Built from the facts above. Nothing in this section was run inside a Crew host: 
 
 | Piece | Where |
 | --- | --- |
-| Manifest | `app.json` (`name` debt-goblin, `iconPath`, `ui.entry` `dist/index.mjs` relative to `ui/`, one page at `/apps/debt-goblin`, sidebar section Apps, `minKiroCrewVersion` 0.15.0, an empty `permissions.api`, `network`, `storage` and `cron` all off) |
+| Manifest | `app.json` (`name` debt-goblin, `iconPath`, `ui.entry` `dist/index.mjs` relative to `ui/`, one page at `/apps/debt-goblin`, sidebar section Apps, `minKiroCrewVersion` 0.14.1, an empty `permissions.api`, `network`, `storage` and `cron` all off) |
 | Page | `src/crew/index.tsx` default export. It wraps the existing `App` in `.dgcrew-root` and adds two tabs through the `extraViews` prop |
 | Build | `npm run build:crew` (`vite.crew.config.ts`) writes the committed single-file bundle `ui/dist/index.mjs`. `npm run build` runs the standalone build and then this one, so the installer's `npm install && npm run build` leaves both fresh |
 | Externals | `@kirocrew/app-sdk`, `@kirocrew/app-sdk/ui`, `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `lucide-react`, `@tanstack/react-query`. Checked by `src/crew/package.test.ts` |
@@ -93,4 +93,29 @@ Accepted limitation: the typed question and custom category names are sent as wr
 
 - Hand tracking needs `mediapipe/` WASM files at the page's base path. A Crew page does not serve them, so the camera feature fails into its existing error path and the manual alternatives remain. Voice and sound are unchanged.
 - The bundle is about 3.9 MB because the globe library and MediaPipe loader are inlined (code splitting is off so the host loads one file). It is not minified further.
-- `minKiroCrewVersion` 0.15.0 is the newest release in the changelog read during research. The exact version that introduced `openChat` with `autoSend` was not found.
+- `minKiroCrewVersion` is 0.14.1, the version whose source was audited (see the compatibility section below). Earlier releases were not audited.
+
+## Compatibility with Kiro Crew 0.14.1
+
+Audited against the tag `v0.14.1` (commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`, `pyproject` version 0.14.1, SDK level 20). "VERIFIED FROM SOURCE" means the code or docs at that tag were read, and for the manifest the real 0.14.1 `AppManifest.from_dict(...).validate()` returned no errors for `app.json`. It does not mean the app was run in Kiro Crew.
+
+| Area | What the app uses | v0.14.1 source that confirms it | Status |
+| --- | --- | --- | --- |
+| Manifest schema and validator | `name`, `version`, `displayName`, `description`, `author`, `license`, `iconPath`, `tags`, `highlights`, `links`, `agents`, `skills`, `ui` | `src/kiro_crew/apps/manifest.py` (validator run, no errors); `src/kiro_crew/apps/store_links.py` (`links` must be a list of `{label, url}`, max 6; the app previously used an object, now fixed); `docs/app-kit/manifest-reference.md` | VERIFIED FROM SOURCE |
+| Minimum-version field | `minKiroCrewVersion` `0.14.1` | `src/kiro_crew/apps/version.py` `check_min_version` returns ok for 0.14.1 and refuses a higher minimum | VERIFIED FROM SOURCE |
+| Permission scopes | `api`, `events` empty; `network`, `storage`, `cron` false | `src/kiro_crew/apps/manifest.py`; no scope needed because the app calls no gateway API | VERIFIED FROM SOURCE |
+| SDK exports | `useChatLauncher().openChat({ message, agent, autoSend: false })`, `useAppInfo` | `website/src/app-sdk/index.ts`, `website/src/app-sdk/scopedApi.ts`, `website/src/pages/chat/page/launchIntake.ts` (`autoSend: false` stages an unsent draft; `agent` applies to new sessions) | VERIFIED FROM SOURCE |
+| Agent format | `agents/debt-goblin.json` (name, model auto, description, prompt, tools) | `docs/app-kit/examples/full-app/`, `docs/app-kit/getting-started.md` | VERIFIED FROM SOURCE |
+| Skill format | `skills/debt-goblin-finance/SKILL.md` with `description` and `always` frontmatter | same docs as above | VERIFIED FROM SOURCE |
+| UI externals and module loading | Bundle imports only `react`, `react/jsx-runtime`, `@kirocrew/app-sdk`; default-export page component | `website/scripts/lib/basePath.mjs` `VENDOR_IMPORTS` (react, react-dom, react-dom/client, react/jsx-runtime, `@kirocrew/app-sdk`, `@kirocrew/app-sdk/ui`, `@tanstack/react-query`, lucide-react); `website/src/components/appBundleImport.ts` | VERIFIED FROM SOURCE |
+| CSP | Inline style element, data URLs, no eval or `new Function` | `src/kiro_crew/dashboard/server.py` (CSP allows `style-src 'unsafe-inline'`, `font-src data:`, `img-src data: blob:`) | VERIFIED FROM SOURCE |
+| GitHub install workflow | `kirocrew app install <https git url> --ref <ref>`, then trust and `app enable` | `src/kiro_crew/cli_commands_app.py`, `src/kiro_crew/cli_parser_agent.py`, `src/kiro_crew/apps/git_install.py`, `docs/app-kit/publishing-guide.md` | VERIFIED FROM SOURCE (command not executed) |
+| Page mount, chat handoff, agent resolution, styling, camera, Atlas in a real host | all runtime behaviour | none possible in the sandbox | NOT VERIFIED |
+
+### Blockers and fallbacks
+
+No 0.14.1 blocker was found. No feature the app uses was missing from the v0.14.1 source.
+
+Fallbacks that already exist: `src/crew/sdk.ts` feature-detects `useChatLauncher` and `useAppInfo` and shows an "agent unavailable" message when they are missing, so the non-AI features keep working on a host without them. The manual fallback is to copy the context text and paste it into a Kiro Crew chat.
+
+The sandbox cannot run Kiro Crew, so runtime behaviour stays NOT VERIFIED.

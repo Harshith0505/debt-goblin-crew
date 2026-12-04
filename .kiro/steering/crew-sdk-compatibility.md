@@ -6,6 +6,8 @@ inclusion: always
 
 Facts below come from the KiroCrew repository (`github.com/kirodotdev/KiroCrew`, commit `357d1365b900b6eede10117c40c600fdf687e43e`, files `docs/app-kit/*.md` and `skills/kirocrew-app-dev/SKILL.md`) and the pages under `kiro.dev/docs/crew/`. The `build-first-app`, `manifest`, `sdk` and `publishing` URLs under `kiro.dev/docs/crew/` returned a 404 page on the day of research, so the repository docs, which the site pages mirror, are the cited source. Re-check them if the SDK level changes.
 
+Facts are now also checked against the tag `v0.14.1` (commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`, SDK level 20). The app declares `minKiroCrewVersion` 0.14.1. Checks are from source only; runtime in a Crew host is NOT VERIFIED.
+
 ## Manifest (`app.json`)
 
 - Required: `name` (kebab-case), `version` (semver), `displayName`, `description`.

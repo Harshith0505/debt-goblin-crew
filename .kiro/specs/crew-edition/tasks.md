@@ -12,4 +12,5 @@ Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed. Items th
 - [x] T8 Storage isolation, export and deletion tests. Acceptance: storage block in `crew-evidence.test.ts`.
 - [x] T9 Standalone browser checks (accessibility basics, 390 and 1280 widths). Acceptance: `npm run browser-checks` passes. These test the standalone build, not Crew.
 - [ ] T10 Install and enable in Kiro Crew, open the page, run a consented chat with synthetic data. NOT VERIFIED: no Crew runtime in the build sandbox. Steps: `docs/MAC-VERIFICATION.md`.
-- [ ] T11 Confirm `minKiroCrewVersion`, `ui.entry` resolution, agent name resolution and host CSP behaviour in Crew. NOT VERIFIED.
+- [ ] T11 Confirm `minKiroCrewVersion`, `ui.entry` resolution, agent name resolution and host CSP behaviour in Crew. Static part verified from the v0.14.1 source (tag commit 1a3278d9): the 0.14.1 manifest validator accepts `app.json`, `check_min_version` accepts 0.14.1, the bundle imports are all in the host import map, the dashboard CSP allows what the bundle needs. Runtime behaviour in a real host: NOT VERIFIED.
+- [x] T12 Audit compatibility with Kiro Crew 0.14.1 and set `minKiroCrewVersion` to 0.14.1 (verified from the v0.14.1 source, see `docs/CREW-ARCHITECTURE.md`). T10 stays NOT VERIFIED.
