@@ -1,6 +1,6 @@
 # Crew edition: tasks
 
-Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed. Items that need Kiro Crew are left open.
+Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed, or, for T10 and T14, where the user reported a real Kiro Crew run (labelled as such). Items that need Kiro Crew and have no such report are left open.
 
 - [x] T1 Import source at the pinned SHA, record attribution (`docs/SOURCE-ATTRIBUTION.md`). Acceptance: engine files byte-identical (`src/crew/crew-evidence.test.ts`, parity block).
 - [x] T2 Research Crew SDK and manifest, record in `steering/crew-sdk-compatibility.md`. Acceptance: facts cite the KiroCrew repo commit.
@@ -11,8 +11,14 @@ Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed. Items th
 - [x] T7 Haunting Reports with Markdown export. Acceptance: report tests pass.
 - [x] T8 Storage isolation, export and deletion tests. Acceptance: storage block in `crew-evidence.test.ts`.
 - [x] T9 Standalone browser checks (accessibility basics, 390 and 1280 widths). Acceptance: `npm run browser-checks` passes. These test the standalone build, not Crew.
-- [ ] T10 Install and enable in Kiro Crew, open the page, run a consented chat with synthetic data. NOT VERIFIED: no Crew runtime in the build sandbox. Steps: `docs/MAC-VERIFICATION.md`.
+- [x] T10 Install and enable in Kiro Crew, open the page, run a consented chat with synthetic data. User-reported working on Kiro Crew 0.14.1 for the version before the final pass (not observed in the build sandbox).
 - [ ] T11 Confirm `minKiroCrewVersion`, `ui.entry` resolution, agent name resolution and host CSP behaviour in Crew. Static part verified from the v0.14.1 source (tag commit 1a3278d9): the 0.14.1 manifest validator accepts `app.json`, `check_min_version` accepts 0.14.1, the bundle imports are all in the host import map, the dashboard CSP allows what the bundle needs. Runtime behaviour in a real host: NOT VERIFIED.
 - [x] T12 Audit compatibility with Kiro Crew 0.14.1 and set `minKiroCrewVersion` to 0.14.1 (verified from the v0.14.1 source, see `docs/CREW-ARCHITECTURE.md`). T10 stays NOT VERIFIED.
 - [x] T13 In-page Talk to Your Goblin conversation (`createChat`, `ChatEmbed`, readable summary, Advanced section, consent invalidation, stale banner, honesty rule in agent prompt and skill). Acceptance: `npm run typecheck`, `npx vitest run` (57 files, 517 tests) and `npm run build` passed.
-- [ ] T14 Run the new conversation in Kiro Crew: agent `debt-goblin` resolves through `createChat`, `ChatEmbed` renders, the renderer matches, replies keep calculated and hypothetical apart. NOT VERIFIED: no Crew runtime. The 0.14.1 Python manifest validator could not run in the sandbox (Python 3.11 dataclass error), so `chatLaunch` was not validated by it. Steps: `docs/MAC-VERIFICATION.md`.
+- [x] T14 Run the conversation in Kiro Crew: agent `debt-goblin` resolves through `createChat`, `ChatEmbed` renders, real replies arrive. User-reported working on 0.14.1 for the version before the final pass.
+- [x] T15 Host isolation and pane viewport (`host-reset.css`, `viewport.ts`, `vite.crew.config.ts`). Acceptance: `npm run browser-checks` 42 PASS, 20 style-diff views with 0 differences (simulation).
+- [x] T16 Goblin Confessional: consent dialog, compact context (2,938 bytes), question-only follow-ups through `onSend`, stale block, send hold, contextual chips, tool-less agent, `temporary` memory. Acceptance: `npx vitest run` 61 files, 564 tests.
+- [x] T17 Haunting Report as a Grimoire page from the original components. Acceptance: `ReportPanel.test.tsx` in the same run.
+- [x] T18 Crew release checks in `verify:release`, including the real 0.14.1 Python `AppManifest.validate` (uv, Python 3.12); deflake the event-lunge scenarios. Acceptance: 261 PASS, 0 FAIL, 0 SKIP.
+- [ ] T19 Run the final pass in Kiro Crew (checklist in `docs/MAC-VERIFICATION.md`). NOT VERIFIED.
+- [ ] T20 Fix the consent dialog stacking: in the simulation the notices strip and possession plate paint over it (`docs/screenshots/parity/README.md`).

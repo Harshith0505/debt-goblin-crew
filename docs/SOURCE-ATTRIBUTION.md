@@ -23,7 +23,7 @@ The original repository was read only. Nothing was pushed to it.
 - The original `README.md` and `LICENSE`. This repository keeps its own MIT `LICENSE`, whose text was checked as the standard MIT text.
 - No `.env*` or `.vercel` files exist in the source at that commit.
 
-Follow-up for later features: `scripts/verify-release.mjs` and `scripts/sync-csp.mjs` still reference `vercel.json` and `deploy/csp.txt`. They are not part of the typecheck, test or build commands and must be adapted before `npm run verify:release` is used.
+`scripts/verify-release.mjs` has since been adapted: its Vercel inputs were replaced by Crew release checks (commit `d01411b`), and `npm run verify:release` passes (see `docs/TEST-RESULTS.md`). `scripts/sync-csp.mjs` still references `vercel.json` and `deploy/csp.txt` and is not used.
 
 ## PR #5 content check
 
