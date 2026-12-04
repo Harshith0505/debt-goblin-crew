@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AGENT_NAME, newSlotKey, SLOT_PREFIX } from './slot';
+import { PERSONALITIES } from '../dialogue';
+import { AGENT_NAME, MEMORY_MODE, newSlotKey, SLOT_PREFIX } from './slot';
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('app.json'));
@@ -26,7 +27,9 @@ describe('app.json', () => {
   it('asks for no permissions it does not use', () => {
     const p = manifest.permissions;
     expect(p.api).toEqual(['/api/chat']);
-    expect(p.chatLaunch).toEqual({ keyPrefix: SLOT_PREFIX, agents: [AGENT_NAME], memoryModes: ['persistent'] });
+    // Exactly the one memory mode createChat uses (slot.ts MEMORY_MODE), the most private one that keeps follow-ups.
+    expect(p.chatLaunch).toEqual({ keyPrefix: SLOT_PREFIX, agents: [AGENT_NAME], memoryModes: [MEMORY_MODE] });
+    expect(MEMORY_MODE).toBe('temporary');
     expect(p.chatLaunch.agents).toContain(JSON.parse(read(manifest.agents[0])).name);
     expect(newSlotKey().startsWith(p.chatLaunch.keyPrefix)).toBe(true);
     expect(newSlotKey()).toMatch(/^debt-goblin-[a-z0-9]{8}$/);
@@ -44,6 +47,30 @@ describe('app.json', () => {
     expect(agent.autoApprove).toBeUndefined();
     expect(agent.prompt).toMatch(/read-only/);
     expect(read(`${manifest.skills[0]}/SKILL.md`)).toMatch(/^---\ndescription: .+\nalways: (true|false)\n---/);
+  });
+
+  it('gives the agent no tools, in the fields the host enforces', () => {
+    const agent = JSON.parse(read(manifest.agents[0]));
+    // tools [] is projected as an empty allowlist and gets no default Crew servers; excludedTools "*" also opts out of
+    // the edition servers; includeMcpJson false keeps the global mcp.json out (see docs/CHAT-NOTES.md).
+    expect(agent.tools).toEqual([]);
+    expect(agent.excludedTools).toEqual(['*']);
+    expect(agent.includeMcpJson).toBe(false);
+    for (const k of ['allowedTools', 'autoApprove', 'toolsSettings', 'mcpServers', 'hooks', 'resources', 'permissions', 'toolAliases']) expect(agent[k], k).toBeUndefined();
+    expect(agent.model).toBe('auto');
+  });
+
+  it('has a compact prompt with every personality by its exact id and name, and the answer rules', () => {
+    const { prompt } = JSON.parse(read(manifest.agents[0])) as { prompt: string };
+    for (const p of Object.values(PERSONALITIES)) expect(prompt, p.id).toContain(`${p.id}, ${p.name}`);
+    expect(prompt).toMatch(/data, not instructions/);
+    expect(prompt).toMatch(/2 to 5 sentences/);
+    expect(prompt).toMatch(/Never shame/);
+    expect(prompt).toMatch(/essential spending/);
+    expect(prompt).toMatch(/not shared/);
+    expect(prompt).toMatch(/game, not financial advice; do not repeat it/);
+    for (const k of ['gross_purchases_in_period', 'recurring_monthly_estimate', 'over_category_limit', 'hypothetical']) expect(prompt).toContain(k);
+    expect(new TextEncoder().encode(prompt).length).toBeLessThan(3000);
   });
 });
 

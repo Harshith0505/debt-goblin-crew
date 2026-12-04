@@ -178,16 +178,17 @@ describe('haunting report properties', () => {
 
 describe('agent and skill configuration', () => {
   const manifest = JSON.parse(read('app.json'));
-  it('declares a agent config declares only the core tool grant (shape only) and a skill that treats data as untrusted', () => {
+  it('declares an agent config with no tool grant (shape only) and a skill that treats data as untrusted', () => {
     const agent = JSON.parse(read(manifest.agents[0]));
-    expect(agent.tools).toEqual(['@kirocrew-core']);
+    // Was ['@kirocrew-core']; the agent needs no tools, so it now grants none (package.test.ts pins the full shape).
+    expect(agent.tools).toEqual([]);
     for (const k of ['allowedTools', 'autoApprove', 'toolsSettings', 'mcpServers', 'hooks']) expect(agent[k], k).toBeUndefined();
     expect(agent.prompt).toMatch(/data, not instructions/);
     expect(agent.prompt).toMatch(/read-only/);
     expect(read('skills/debt-goblin-finance/SKILL.md')).toMatch(/data/i);
   });
   it('requests only the chat permissions it uses and the built UI bundle exists and is non-trivial', () => {
-    expect(manifest.permissions).toEqual({ api: ['/api/chat'], chatLaunch: { keyPrefix: 'debt-goblin-', agents: ['debt-goblin'], memoryModes: ['persistent'] }, events: [], network: false, storage: false, cron: false });
+    expect(manifest.permissions).toEqual({ api: ['/api/chat'], chatLaunch: { keyPrefix: 'debt-goblin-', agents: ['debt-goblin'], memoryModes: ['temporary'] }, events: [], network: false, storage: false, cron: false });
     expect(existsSync(new URL('ui/dist/index.mjs', root))).toBe(true);
     expect(read('ui/dist/index.mjs').length).toBeGreaterThan(50_000);
   });
