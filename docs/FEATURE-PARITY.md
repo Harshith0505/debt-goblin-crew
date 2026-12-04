@@ -1,5 +1,7 @@
 # Feature parity checklist
 
+**Independent audit:** core logic parity is based on Git blob comparison against `3ca0730`. Host layout and media behavior can differ; see [tested surfaces](PARITY-AUDIT.md) and [current results](TEST-RESULTS.md). Website Grimoire PNG and Goblin Wrapped PNG are inherited; the Crew-specific Report tab generates Markdown locally.
+
 Baseline: original at `3ca0730`. "Status" values: `Imported` means the code and tests are present and pass at baseline. Crew adapter work is tracked in later features. Test files are under `src/` next to the module.
 
 Baseline results (this tree, Node v22.23.4): `npm run typecheck` pass, `npx vitest run` 51 files / 468 tests pass, `npm run build` pass.

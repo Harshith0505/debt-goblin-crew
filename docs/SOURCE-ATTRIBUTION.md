@@ -10,7 +10,7 @@ Debt Goblin, Kiro Crew Edition is derived from the original Debt Goblin web app.
 | License | MIT (see `LICENSE`) |
 | Third-party notices | `THIRD_PARTY_NOTICES.md` and `public/licenses/` (carried over unchanged) |
 
-The original repository was read only. Nothing was pushed to it.
+The port used the original repository as a read-only input. Its first project scaffold was committed December 1, 2026. The Crew import and first Crew-specific implementation were committed December 3, during the same submission period. The shared source remains MIT licensed and the native additions are identified separately.
 
 ## What was imported
 
@@ -23,7 +23,7 @@ The original repository was read only. Nothing was pushed to it.
 - The original `README.md` and `LICENSE`. This repository keeps its own MIT `LICENSE`, whose text was checked as the standard MIT text.
 - No `.env*` or `.vercel` files exist in the source at that commit.
 
-`scripts/verify-release.mjs` has since been adapted: its Vercel inputs were replaced by Crew release checks (commit `d01411b`), and `npm run verify:release` passes (see `docs/TEST-RESULTS.md`). `scripts/sync-csp.mjs` still references `vercel.json` and `deploy/csp.txt` and is not used.
+`scripts/verify-release.mjs` has since been adapted: its Vercel inputs were replaced by Crew release checks (commit `d01411b`), and its current outcome is recorded in [TEST-RESULTS.md](TEST-RESULTS.md). `scripts/sync-csp.mjs` still references `vercel.json` and `deploy/csp.txt` and is not used.
 
 ## PR #5 content check
 

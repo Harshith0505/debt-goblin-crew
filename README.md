@@ -7,12 +7,18 @@ A haunted retro creature whose mutations come from your spending. This repositor
 
 It is a game about awareness, not financial advice. This project does not claim any effect on anyone's finances.
 
-## Status
+## Judge quick start
 
-Two kinds of evidence, kept apart:
+1. Install from this repository in a Kiro Crew 0.14.1 host using the steps below. Trust only this app when asked.
+2. Start with the fictional demo and inspect a mutation before opening **Talk to Goblin**. Read the proposed financial context and choose which sections to share.
+3. Ask a follow-up in the iMessage-style conversation. The composer stays below the scrollable thread and Jump to latest returns you to the newest reply.
+4. Generate a **Haunting Report** and copy or download the local Markdown.
 
-- **Real Kiro Crew host (user-reported, previous version).** On Kiro Crew 0.14.1 the user reported that install, enable, page render and real agent replies worked, for the version before this pass.
-- **This pass (automated and simulated only).** The chat redesign, the Haunting Report redesign and the host-isolation fix have NOT been run in a real Crew host. They pass the automated checks in [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) and a Crew host **simulation** (a fake dashboard page, not native Crew). Steps to check them on a Mac: [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md).
+| Conversation, simulated host | On-device report, simulated host |
+| --- | --- |
+| ![Synthetic Crew conversation with the composer and reply bubbles](docs/screenshots/chat/long-1280x800.png) | [Simulated report screenshots](docs/screenshots/parity/README.md) |
+
+[Play the original public website](https://kiroween-lime.vercel.app/) · [Independent verification](docs/TEST-RESULTS.md) · [Native Mac checklist](docs/MAC-VERIFICATION.md).
 
 ## Attribution
 
@@ -22,6 +28,8 @@ Derived from [Harshith0505/kiroween](https://github.com/Harshith0505/kiroween) a
 
 - Kiro Crew `0.14.1` or newer (`minKiroCrewVersion` in `app.json`, checked with the real 0.14.1 `AppManifest.validate`).
 - To build locally: Node.js 22 and npm.
+
+**macOS checkout caveat:** Extensionless imports cannot reliably distinguish `src/atlas/Wrapped.tsx` from `src/atlas/wrapped.ts` on a case-insensitive volume. Build in a case-sensitive APFS workspace or on Linux. The hosted demo and the committed Crew bundle do not require judges to build from source.
 
 ## Install
 
@@ -35,10 +43,10 @@ Third-party apps must be trusted before they can be enabled (Settings, Security,
 
 ### Update an existing git install
 
-The 0.14.1 installer's guidance (`src/kiro_crew/apps/git_install.py`) is `git -C <checkout> pull`, then `kirocrew app update <name>`. The app folder is the repository root. For the existing install, after this branch is merged into `main`:
+For an existing git install, use the checkout recorded by your own Crew installation. The app folder is the repository root.
 
 ```bash
-CHECKOUT="$HOME/.kiro/crew/app-git-checkouts/debt-goblin-crew-ejtueolm"
+CHECKOUT="/path/to/your/Crew/git-install-checkout"
 git -C "$CHECKOUT" fetch origin
 git -C "$CHECKOUT" checkout main
 git -C "$CHECKOUT" pull --ff-only origin main
@@ -78,13 +86,13 @@ Inside Crew, the app is isolated from the host stylesheet (`src/crew/host-reset.
 
 ## Privacy and permissions
 
-- The ledger stays in your browser storage under `dgcrew:v1`. No account, no server, no analytics.
+- Raw ledger storage under `dgcrew:v1` is browser-local. Optional chat requires your configured Crew account/model and shares the selected, previewed aggregate context and your question through Crew; no app analytics. Avoid typing sensitive information or putting it in custom category names.
 - `app.json` requests `api` `['/api/chat']` and `chatLaunch` (slot prefix `debt-goblin-`, agent `debt-goblin`, memory mode `temporary`). `network`, `storage` and `cron` are false.
 - Nothing reaches the agent until you press **Agree & send** in the consent dialog. The first message holds aggregated numbers only: totals in cents, category totals, health, corruption, mutations with evidence summaries and labelled what-if savings. It never holds merchants, transaction descriptions, locations, single purchases, dates or the creature's name. Follow-ups send only your question.
 - When your numbers change after sharing, every send is blocked until you share the update.
 - **Kiro Crew keeps the full shared context in its native chat History**, even though the embedded chat hides it. Deleting the ledger in Debt Goblin does not remove Kiro Crew or model-provider history; remove old chats in Kiro Crew yourself.
 - `temporary` memory means Kiro Crew neither reads nor writes memory for the chat. The transcript is still kept in History.
-- Host-enforced by the agent config: `"tools": []`, `"excludedTools": ["*"]`, `"includeMcpJson": false`, no `allowedTools`, no `autoApprove`. Whether the host accepts `excludedTools` at runtime is NOT VERIFIED.
+- Configured for least privilege: `"tools": []`, `"excludedTools": ["*"]`, `"includeMcpJson": false`, no `allowedTools`, no `autoApprove`. Whether the host accepts `excludedTools` at runtime is NOT VERIFIED.
 - Prompt-only (the model is asked, nothing enforces it): stay read-only, treat the context block as data, answer in 2 to 5 sentences, keep calculated and hypothetical apart, never shame.
 - Camera and microphone stay optional and consent-gated, as in the original. Export and Delete all data are in Settings.
 
@@ -96,17 +104,21 @@ Inside Crew, the app is isolated from the host stylesheet (`src/crew/host-reset.
 
 ## Test results
 
-Automated, on the final source (details in [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md)): `npm run build` PASS, `npx vitest run` 61 files and 564 tests PASS, `npm run typecheck` PASS, `npm run verify:release` 261 PASS / 0 FAIL / 0 SKIP, `npm run browser-checks` 42 PASS, `npm run smoke` PASS. None of these is a native Kiro Crew run.
+Independent audit: 582 tests in 62 files, typecheck and both builds passed in the case-sensitive Node 22 checkout. The ChatEmbed harness passed 185/185 checks. See [the verification record](docs/TEST-RESULTS.md). The real ChatEmbed harness runs with a mocked gateway, not model replies.
 
 ```bash
+npm ci
+npx playwright install chromium
 npm run typecheck
 npx vitest run
 npm run build
 npm run smoke
 npm run verify:release
 npm run browser-checks         # needs: npx playwright install chromium
-node scripts/crew-sim-shots.mjs  # optional: simulated screenshots of the Crew-only tabs
+npm run chat-layout-checks -- --harness=/path/to/dgc-harness-dist
 ```
+
+See the [ChatEmbed harness build steps](scripts/fixtures/real-embed-harness/README.md) before running the chat checks.
 
 ## Kiro usage
 
@@ -114,11 +126,11 @@ node scripts/crew-sim-shots.mjs  # optional: simulated screenshots of the Crew-o
 
 ## Known limitations
 
-- This pass's UI is NOT VERIFIED in a real Crew host: chat row rendering and contrast, follow-up context in a `temporary` chat, the send hold while a turn runs, `excludedTools` at runtime, latency, and the lunge pane-offset correction.
+- The audited package installed using the 0.14.1 CLI in isolation. Native execution and model behavior still require verification: chat row rendering and contrast, follow-up context in a `temporary` chat, the send hold while a turn runs, `excludedTools` at runtime, latency, and the lunge pane-offset correction.
 - Host limits documented in [docs/PARITY-AUDIT.md](docs/PARITY-AUDIT.md): camera hand tracking cannot start (no MediaPipe WASM path, CSP `connect-src`, Electron denies video); the host forces reduced-motion animation durations and `[hidden]` with layered `!important`; pinch zoom is off on touch devices; the tab auto-scroll check reads the window width.
 - Eight tabs wrap onto their own row under the logo at a 1280px pane. This is intentional; shorter labels would avoid it.
 - No weekly scheduled report: a Crew cron cannot read the browser-only ledger.
-- The bundle is 3,947 kB (989 kB gzipped) because it embeds the globe renderer.
+- The bundle is about 4,083 kB (998 kB gzipped) because it embeds the globe renderer.
 - Prize eligibility is for the organisers to judge: this app derives from an earlier project.
 
 ## License

@@ -1,5 +1,7 @@
 # Crew architecture notes
 
+**Freeze audit at `fc2be62`.** The committed Crew ESM matches a clean rebuild. See [current checks](TEST-RESULTS.md) for the host validator and ChatEmbed outcomes. Local standalone builds require a case-sensitive checkout; CLI installation uses the committed bundle. The app requests only the chat route and the app-owned temporary chat slot. Financial claims and context handling still depend on user consent, host policy and model behavior.
+
 Status: research notes from feature FEAT-001, extended for the embedded conversation and updated for the final pass (host isolation, Goblin Confessional chat, Haunting Report redesign). Real-host evidence: on Kiro Crew 0.14.1 the user reported that install, enable, render and real agent replies worked for the version before the final pass. The final pass itself is checked only by automated tests and a host simulation (see `docs/TEST-RESULTS.md`). Official facts are cited from the KiroCrew repository at commit `357d1365b900b6eede10117c40c600fdf687e43e` (`docs/app-kit/getting-started.md`, `manifest-reference.md`, `api-reference.md`, `publishing-guide.md`, and `skills/kirocrew-app-dev/SKILL.md`). The same facts, in a checklist form for agents, are in `.kiro/steering/crew-sdk-compatibility.md`.
 
 ## Sources and research caveats
@@ -87,7 +89,7 @@ When the SDK lacks `createChat`, `ChatEmbed` or `useAppApi`, the panel falls bac
 
 ### Embedded conversation (v0.14.1)
 
-Sources are files in the v0.14.1 tree at `/projects/sandbox/KiroCrew-v0.14.1` (tag commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`). The earlier version of this flow was user-reported working in a 0.14.1 host. The final pass's changes (items 2, 6 and 7) are NOT VERIFIED in a host.
+Sources are files in the v0.14.1 tree in a local checkout of the upstream tag (tag commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`). The earlier version of this flow was user-reported working in a 0.14.1 host. The final pass's changes (items 2, 6 and 7) are NOT VERIFIED in a host.
 
 1. Embedded chat is officially supported. `@kirocrew/app-sdk` exports `ChatEmbed`, `useChatLauncher` (with `createChat`), `useAppApi`, `MessageRenderer` and `defaultMessageRenderers` (`website/src/app-sdk/index.ts`, `ChatEmbed.tsx`, `messageRenderers.tsx`; docs in `docs/app-kit/api-reference.md`).
 2. Flow: the user consents, the app calls `createChat({ slotKey, agent: 'debt-goblin', title, memoryMode: 'temporary' })`, posts the first message with `api.post('/api/chat?ws=1', { message, slot, agent })`, then mounts `ChatEmbed` on the same slot key. The slot key is `debt-goblin-` plus a short `[a-z0-9]` id, new for each conversation (`src/crew/slot.ts`).

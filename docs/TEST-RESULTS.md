@@ -1,5 +1,28 @@
 # Test results
 
+## Independent audit of main · December 3, 2026
+
+Commit `fc2be620f2760b1b1ed3e3a1c1bfc2ec1f7c6091`. The independently reproduced configuration was Node 22.23.5 on case-sensitive APFS, with Playwright Chromium 159.0.8154.6. Node 26 exposes Web Locks in the unit environment, so the shared test that assumes Web Locks is absent also fails on that runtime.
+
+| Command | Independent result |
+| --- | --- |
+| `npm ci` | PASS; MediaPipe postinstall copied four files |
+| `npm run typecheck` | PASS |
+| `npx vitest run` | 582 PASS in 62 files |
+| `npm run build` | PASS; the rebuilt Crew ESM matches the committed bundle byte for byte |
+| `npm run verify:release` | 260 PASS, 1 FAIL, 0 SKIP; exit 1 |
+| `npm run browser-checks` | 40 PASS, 2 FAIL (Atlas style comparisons at 1280 and 900 pixels; simulated host) |
+| `npm run smoke` | PASS (standalone Chromium) |
+| `npm run chat-layout-checks -- --harness=<dgc-harness-dist>` | 185/185 PASS; upstream v0.14.1 ChatEmbed and CSS, mocked gateway |
+
+Default case-insensitive macOS checkout: typecheck/build failed with TS1149 and the Node 26 run had 570 pass / 12 fail (11 cascading from the casing issue, one Web Locks test assumption). [Native Mac verification](MAC-VERIFICATION.md) is separate. The installed Kiro Crew 0.14.1 CLI installed the committed package in an isolated profile. The real local gateway accepted individual app trust and enable and mounted onboarding in headless Chromium. Fictional hatching and console rendering passed. The native chat panel opened. The Haunting Report Markdown download passed in the actual gateway dashboard. A signed-in model reply, provider history and Electron-specific behavior remain unverified.
+
+The release failure was the last console button row reaching y=804 at 1280×800. The upstream Python manifest check passed. The simulated-host style comparisons failed for Atlas at both pane widths (1 and 35 differences). The snapshots wait a fixed 1.5 seconds, so the failure does not establish a native styling defect. Compare equivalent Atlas render states on the Mac.
+
+The next section preserves historical Kiro evidence; its counts should not be read as results on this commit.
+
+## Historical Kiro verification
+
 Two kinds of evidence, kept apart:
 
 - **Automated and simulated** (this file): commands run in a Linux sandbox. The "Crew host simulation" is a fake dashboard page with the real bundle and an SDK stub. It is not native Kiro Crew.

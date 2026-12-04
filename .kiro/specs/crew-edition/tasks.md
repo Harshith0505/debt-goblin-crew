@@ -22,3 +22,10 @@ Boxes are ticked only where a command in `docs/TEST-RESULTS.md` passed, or, for 
 - [x] T18 Crew release checks in `verify:release`, including the real 0.14.1 Python `AppManifest.validate` (uv, Python 3.12); deflake the event-lunge scenarios. Acceptance: 261 PASS, 0 FAIL, 0 SKIP.
 - [ ] T19 Run the final pass in Kiro Crew (checklist in `docs/MAC-VERIFICATION.md`). NOT VERIFIED.
 - [x] T20 Fix the consent dialog stacking: the dialog is portalled to the app root; checked in the simulation (`docs/screenshots/parity/crew-sim-talk-consent.png`), not in a real host.
+
+## Independent freeze verification · December 3, 2026
+
+- [x] Clean Node 22 build and 582 tests on case-sensitive APFS; rebuilt ESM matches the committed bundle.
+- [x] Tagged upstream ChatEmbed harness built; see [independent results](../../../docs/TEST-RESULTS.md) for outcome and simulation scope.
+- [ ] Complete native model reply, follow-up, permission and transcript checks on a signed-in Mac.
+- [ ] Fix the shared case-colliding filename separately if default macOS build support is required.

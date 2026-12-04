@@ -1,5 +1,7 @@
 # Debt Goblin, Kiro Crew Edition: Kiroween submission notes
 
+**Submission evidence, December 3.** This edition derives from the original [Debt Goblin website](https://kiroween-lime.vercel.app/) at `3ca0730`. The original and Crew edition were created during the same submission period. The separate [Crew repository](https://github.com/Harshith0505/debt-goblin-crew) adds native, consent-gated conversational AI and Markdown Haunting Reports. Use the [independent result](TEST-RESULTS.md), and capture native footage only after the [Mac checklist](MAC-VERIFICATION.md). [Official rules](https://kiroween.devpost.com/rules) distinguish the Crew bonus repository from multiple standalone entries; organizers decide eligibility.
+
 ## Application name
 
 Debt Goblin, Kiro Crew Edition
@@ -27,7 +29,7 @@ Debt Goblin is a local-first spending game. You load a ledger (fictional demo da
 ## Evidence
 
 - **Real Kiro Crew 0.14.1 host (user-reported, previous version):** install, enable, page render and real agent replies worked.
-- **Final pass (automated and simulated only, NOT VERIFIED in a host):** 564 unit tests, the real 0.14.1 Python manifest validator inside `npm run verify:release` (261 PASS), and 42 browser checks, including a Crew host simulation where all 10 built-in tabs have zero computed-style differences from the website at two pane sizes. Details: `docs/TEST-RESULTS.md`.
+- **Final pass (automated and simulated only, NOT VERIFIED in a host):** 582 independent unit/component tests on a case-sensitive volume; the manifest and browser verdicts appear in the current results, including a Crew host simulation where all 10 built-in tabs have zero computed-style differences from the website at two pane sizes. Details: `docs/TEST-RESULTS.md`.
 
 ## Usefulness and technical innovation
 
@@ -58,7 +60,7 @@ Third-party apps must be trusted first. Update steps for an existing install and
 
 ## Devpost bonus-prize answer (copy-ready)
 
-> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from your spending, with an optional agent that never sees the ledger. The Goblin Confessional chat runs inside the app page through createChat and ChatEmbed. Before anything is sent, a consent dialog shows the readable summary, the sections you can leave out, and the exact message. Only aggregated numbers the engine already calculated are shared, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. Follow-ups send just the question, sends stop when your numbers change until you share the update, and the agent is configured with no tools and temporary memory. The Haunting Report is generated on the device from the original game's components and exports as Markdown. I also isolated the app from the Crew dashboard's stylesheet so it looks like the website. I used Kiro to read the Crew 0.14.1 source, write specs and steering, and build and test it: 564 tests, the real Crew manifest validator and browser checks pass. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose. An earlier version ran in Kiro Crew with real agent replies, but this final version's new UI has not yet been checked in the real host, and I have not measured reply latency.
+> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from your spending, with an optional agent that never sees the ledger. The Goblin Confessional chat runs inside the app page through createChat and ChatEmbed. Before anything is sent, a consent dialog shows the readable summary, the sections you can leave out, and the exact message. Only aggregated numbers the engine already calculated are shared, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. Follow-ups send just the question, sends stop when your numbers change until you share the update, and the agent is configured with no tools and temporary memory. The Haunting Report is generated on the device from the original game's components and exports as Markdown. I also isolated the app from the Crew dashboard's stylesheet so it looks like the website. I used Kiro to read the Crew 0.14.1 source, write specs and steering, and build and test it: 582 independent unit/component tests passed on Node 22 with a case-sensitive checkout. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose. An earlier version ran in Kiro Crew with real agent replies, but this final version's new UI has not yet been checked in the real host, and I have not measured reply latency.
 
 ## Demo script (about 2 minutes)
 
