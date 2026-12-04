@@ -1,7 +1,7 @@
 # Parity audit: Debt Goblin website vs. the Kiro Crew 0.14.1 edition
 
 Original: `Harshith0505/kiroween` at commit `3ca0730` (live at https://kiroween-lime.vercel.app/).
-Crew edition: this repository, branch `feat/final-polish`.
+Crew edition: this repository (`main`). The audit was written on the branch `feat/final-polish`, before the iMessage-style chat of PR #5. That change touches only Crew-only tabs, not the ten built-in tabs compared here.
 
 ## What the evidence is
 

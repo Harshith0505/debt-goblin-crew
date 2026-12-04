@@ -1,8 +1,8 @@
 # Feature parity checklist
 
-Baseline: original at `3ca0730`. "Status" values: `Imported` means the code and tests are present and pass at baseline. Crew adapter work is tracked in later features. Test files are under `src/` next to the module.
+Baseline: original at `3ca0730`. "Status" values: `Imported` means the code and tests are present and pass at baseline. Rows 22 to 25 are Crew-only and are now implemented. Test files are under `src/` next to the module.
 
-Baseline results (this tree, Node v22.23.4): `npm run typecheck` pass, `npx vitest run` 51 files / 468 tests pass, `npm run build` pass.
+Baseline results at import time (historical, Node v22.23.4): `npm run typecheck` pass, `npx vitest run` 51 files / 468 tests pass, `npm run build` pass. Current counts are in `docs/TEST-RESULTS.md`.
 
 | # | Feature | Source files | Test coverage | Status |
 | --- | --- | --- | --- | --- |
@@ -27,9 +27,9 @@ Baseline results (this tree, Node v22.23.4): `npm run typecheck` pass, `npx vite
 | 19 | Mini game | `src/ui/MiniGame.tsx` | UI tests | Imported |
 | 20 | Third-party license generation | `scripts/gen-licenses.mjs` | `src/licenses.test.ts` | Imported |
 | 21 | Release verification and smoke scripts | `scripts/{verify-release,smoke}.mjs` | Playwright, run by hand | Imported; `verify-release` adapted with Crew release checks |
-| 22 | Talk to Your Goblin agent chat | `src/crew/TalkPanel.tsx` | `TalkPanel.test.tsx` | New in the Crew edition |
-| 23 | Crew-hosted Haunting Reports | `src/crew/ReportPanel.tsx` | `ReportPanel.test.tsx` | New in the Crew edition |
+| 22 | Talk to Goblin (Goblin Confessional): consent dialog, iMessage-style `ChatEmbed` conversation, tool-less agent | `src/crew/{TalkPanel,conversation,sdk,context}.ts*`, `talk.css` | `TalkPanel.test.tsx`, `conversation.test.tsx`, `chatFit.test.tsx` | New in the Crew edition |
+| 23 | Haunting Report tab (detailed Grimoire-style page, local, Markdown export). The original's shareable Haunting Report card (row 5) is kept separately | `src/crew/{ReportPanel.tsx,report.ts}` | `ReportPanel.test.tsx` | New in the Crew edition |
 | 24 | Privacy and consent safeguards for agent access | `src/crew/context.ts`, `TalkPanel.tsx`, `agents/debt-goblin.json` | `context.test.ts`, `crew-evidence.test.ts` | New in the Crew edition |
-| 25 | Crew packaging (`app.json`, agents, skills, UI bundle) | n/a | n/a | New, later feature |
+| 25 | Crew packaging (`app.json`, agents, skills, UI bundle) | n/a | n/a | New in the Crew edition |
 
 Row 1-21 file groups were mapped from the source tree layout and README feature list; per-test-file mapping uses the co-located `*.test.*` convention and was not audited test by test.

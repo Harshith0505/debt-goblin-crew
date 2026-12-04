@@ -10,7 +10,9 @@ Debt Goblin, Kiro Crew Edition is derived from the original Debt Goblin web app.
 | License | MIT (see `LICENSE`) |
 | Third-party notices | `THIRD_PARTY_NOTICES.md` and `public/licenses/` (carried over unchanged) |
 
-The original repository was read only. Nothing was pushed to it.
+The original repository was read only. Nothing was pushed to it. When checked through the GitHub API in the documentation pass, its `main` was still `3ca0730`.
+
+Both editions come from the same author in the same Kiroween 2026 submission period. This repository extends the original code; it is not an independent codebase. The original's shareable Haunting Report card (`src/ui/HauntingCard.tsx`) is kept unchanged; the Crew-only Haunting Report tab (`src/crew/ReportPanel.tsx`) is separate.
 
 ## What was imported
 

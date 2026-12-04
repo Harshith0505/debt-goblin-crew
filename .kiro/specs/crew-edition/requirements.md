@@ -12,7 +12,7 @@ Debt Goblin, Kiro Crew Edition packages the original Debt Goblin web app (source
 2. ALL original features (ritual, grimoire, parallel universe, atlas, Goblin Wrapped, interaction, settings, export, delete) SHALL work with the agent unavailable.
 3. WebGL, camera and microphone fallbacks SHALL behave as in the original.
 
-## R3 Talk to Your Goblin
+## R3 Talk to Goblin
 1. THE app SHALL show the exact message, including the context, before anything is shared.
 2. NO agent call SHALL occur before the user gives explicit consent for that exact message; changed content SHALL withdraw consent.
 3. THE context SHALL hold aggregated numbers only: no merchants, descriptions, locations, individual transactions or creature name.

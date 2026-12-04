@@ -7,7 +7,40 @@ Two kinds of evidence, kept apart:
 
 Source of the original: `Harshith0505/kiroween` at `3ca073069bd63a24878d1d59c46112f609180be4`. Environment: Node v22.23.4, Playwright Chromium (headless), uv 0.13.5 with Python 3.12 for the Kiro Crew 0.14.1 validator.
 
-## Final pass (branch `feat/final-polish`, run on the final source)
+## Documentation pass (rerun)
+
+In the final documentation pass (docs-only branch `docs/final-presentation`, source identical to `main` at `fc2be62`), these two commands were rerun on Node v22.23.4:
+
+| Command | Result |
+| --- | --- |
+| `npx vitest run` | PASS: 62 files, 582 tests |
+| `npm run typecheck` | PASS: `tsc --noEmit`, no errors |
+
+The other results in this file (`verify:release`, `browser-checks`, `chat-layout-checks`, `smoke`, `build`) were **recorded** in the final development pass and were **not rerun** in the documentation pass. The standalone web screenshots `wrapped-*.png` were recaptured from a fresh standalone build in the documentation pass.
+
+### Recorded results of the final development pass (PR #5 included), not rerun
+
+| Command | Result | Note |
+| --- | --- | --- |
+| `npx vitest run` | 62 files, 582 tests | Same count as the rerun above |
+| `npm run verify:release` | 261 PASS, 0 FAIL, 0 SKIP | Includes the real 0.14.1 Python manifest validator |
+| `npm run browser-checks` | 42 PASS | Standalone and simulated host |
+| `npm run chat-layout-checks -- --harness=<dir>` | 185 of 185 | Real Kiro Crew 0.14.1 `ChatEmbed`, mock gateway, synthetic fixture messages. Not a native host and not AI output (`docs/CHAT-NOTES.md`) |
+| `npm run smoke`, `npm run typecheck` | PASS | |
+
+### Independent audit (PENDING)
+
+A separate independent audit is under way. Nothing below has been run or filled in. Add rows only from the auditor's own output.
+
+| Auditor | Date | Commit | Commands | Result |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+### Original website results (read-only reference, recorded by that repository)
+
+`Harshith0505/kiroween` at `3ca0730` (still the head of its `main` when checked through the GitHub API in this pass). Its own docs record 47 files, 410 tests and `verify:release` 216 PASS, 0 FAIL (`README.md`, `docs/RELEASE_VERIFICATION.md` in that repository). A figure of 471 tests circulated in earlier reports but is not stated in those docs, and the full browser verification was not rerun after the last targeted fix. These numbers are cited, not rerun, and the original repository was not modified.
+
+## Earlier final-pass run (branch `feat/final-polish`, 564 tests; historical)
 
 | Command | Result | Detail |
 | --- | --- | --- |
