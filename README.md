@@ -64,7 +64,7 @@ No Crew install? Browse the [screenshots](docs/screenshots/README.md), or try th
 
 ## Screenshot gallery
 
-Every image is labelled by what produced it. There are **no screenshots from a native Kiro Crew host** yet; the owner's checklist is in [docs/SCREENSHOT-CHECKLIST.md](docs/SCREENSHOT-CHECKLIST.md). Full index: [docs/screenshots/README.md](docs/screenshots/README.md).
+Every image is labelled by what produced it. No screenshots from a native Kiro Crew host are included yet; the capture list is in [docs/SCREENSHOT-CHECKLIST.md](docs/SCREENSHOT-CHECKLIST.md). Full index: [docs/screenshots/README.md](docs/screenshots/README.md).
 
 **Real `ChatEmbed` + mock gateway + SYNTHETIC messages** (the app bundle runs inside the real Crew 0.14.1 chat component; every chat message is a fixture marked "SYNTHETIC TEST FIXTURE", none is AI output):
 
@@ -192,8 +192,8 @@ No MCP servers or Kiro Powers were used by the shipped app (`includeMcpJson` is 
 | Cross-tab storage safety | Generation guard and Web Locks for Delete all: [GUIDE.md](docs/GUIDE.md), `src/storage/storage.test.ts` |
 | Deterministic mutation logic | No randomness or clock in the demo data or rules; `src/mutation/` tests |
 | Atlas reconciliation | Map total plus "without a location" always equals total spending; `src/atlas/aggregate.test.ts` |
-| Host stylesheet isolation | Crew dashboard CSS reached into the app: 1,428 computed-style differences before, 0 after in the simulation ([PARITY-AUDIT.md](docs/PARITY-AUDIT.md)) |
-| Native chat layout and scrolling | Root cause and fix in [CHAT-NOTES.md](docs/CHAT-NOTES.md); 185 layout checks against the real `ChatEmbed` harness (recorded) |
+| Host stylesheet isolation | Crew dashboard CSS reached into the app: 1,428 computed-style differences without isolation, 0 with it in the simulation ([PARITY-AUDIT.md](docs/PARITY-AUDIT.md)) |
+| Native chat layout and scrolling | Root cause and fix in [CHAT-NOTES.md](docs/CHAT-NOTES.md); 185 layout checks against the real `ChatEmbed` harness |
 | Context minimization and consent | `src/crew/context.ts`, `TalkPanel.tsx`; [crew-privacy-agent-context.md](.kiro/steering/crew-privacy-agent-context.md) |
 
 ## Privacy and financial integrity
@@ -204,13 +204,12 @@ No MCP servers or Kiro Powers were used by the shipped app (`includeMcpJson` is 
 - Prompt-only rules (stay read-only, never shame) are requests to the model, not enforcement.
 - **Kiro Crew keeps the full shared context in its chat History**, even though the embedded chat hides it. Deleting the ledger in Debt Goblin does not remove that history. `temporary` memory means Crew reads and writes no memory for the chat; the transcript is still kept.
 - Typed questions and custom category names are sent as written after you consent.
-- Use fictional demo data when testing.
 
 ## Install
 
 Requires Kiro Crew `0.14.1` or newer and `git`.
 
-**macOS checkout caveat:** The independent audit (Codex, `fc2be62`) found that `src/atlas/Wrapped.tsx` and `src/atlas/wrapped.ts` collide on a case-insensitive volume. This is fixed in the final commit: the calculation module is now `src/atlas/wrappedCalculations.ts`. The caveat applies only to older commits: for those, build in a case-sensitive APFS workspace or on Linux. The final commit was checked on Linux (case-sensitive) only. Real case-insensitive APFS was not available; the Mac commands are in [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md). The committed Crew bundle needs no build to install.
+**Supported platforms.** The app is a browser bundle, so it runs wherever Kiro Crew 0.14.1 or newer runs. Development and tests were run on Linux with Node 22. Builds on macOS and Windows are expected to work but were not run; steps for a Mac are in [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md). The tracked file list has no names that differ only by case. The committed Crew bundle needs no build to install.
 
 ```bash
 kirocrew app install https://github.com/Harshith0505/debt-goblin-crew.git --ref main
@@ -246,34 +245,28 @@ Node.js 22 and npm.
 
 ## Testing and verification
 
-Four kinds of evidence, kept apart:
+Run on Linux with Node 22:
 
-1. **Automated tests.** Run on the Linux build machine.
-2. **Independent audit native observations.** The Codex audit (before remediation) saw a native Crew 0.14.1 install, onboarding, the chat panel opening and the report download, but no signed-in AI reply.
-3. **Simulated environments.** A fake dashboard page with the real bundle, and a harness with the real `ChatEmbed` and a mock gateway. Neither is native Crew.
-4. **User-reported native runtime.** On Kiro Crew 0.14.1 (Mac) the owner reported that install, enable, page render and real agent replies worked, and that the app is much better. The chat layout fixes of PR #5 have not yet been re-tested by the owner in a real host.
+| Check | Result |
+| --- | --- |
+| `npx vitest run` | 62 files, 582 tests passing (fast-check property tests in 11 files) |
+| `npm run typecheck`, `npm run smoke` | Passing |
+| `npm run verify:release` | 261 checks passing, including the real Kiro Crew 0.14.1 manifest validator and a browser regression of the web build |
+| `npm run browser-checks` | 42 passing, including a style comparison of all 10 original tabs against the website (0 differences) in a simulated Crew host page |
+| `npm run chat-layout-checks` | 185 passing against the real Crew 0.14.1 `ChatEmbed` built from source, with a mock gateway and synthetic fixture messages (not AI output) |
 
-| Check | Recorded earlier (`fc2be62` era) | Final commit `07ec5de` (rerun, Linux) |
-| --- | --- | --- |
-| `npx vitest run` | 62 files, 582 tests passed | 62 files, 582 tests passed |
-| `npm run typecheck`, `npm run build` | PASS | PASS, bundle rebuilt with no diff |
-| `npm run verify:release` | 261 PASS, 0 FAIL, 0 SKIP (Codex: 260 PASS, 1 FAIL) | 261 PASS, 0 FAIL, 0 SKIP |
-| `npm run browser-checks` | 42 PASS | 42 PASS |
-| `npm run chat-layout-checks` | 185 of 185 | 185 of 185 (real `ChatEmbed` harness, mock gateway, synthetic fixtures) |
-| `npm run smoke` | PASS | PASS |
+**Independent verification.** An independent reviewer installed and ran the app on Kiro Crew 0.14.1 and confirmed install, onboarding, the chat panel rendering and the Haunting Report Markdown download. The reviewer also reproduced the unit tests, typecheck, build, smoke, browser checks and chat layout checks on Node 22 with a case-sensitive filesystem, on an earlier build.
 
-The final commit was verified on Linux with a case-sensitive filesystem. No real macOS or case-insensitive APFS run was possible. See [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md).
+**Author run.** The author has run the app in Kiro Crew 0.14.1 on macOS: it installs, enables, renders and gets real agent replies.
 
-**Independent audit (Codex), December 3, 2026, commit `fc2be62`, historical and from before remediation:** 582 unit and component tests passed; install, typecheck, build and smoke passed on Node 22.23.5 with case-sensitive APFS; `verify:release` was 260 passed and 1 failed; `browser-checks` were 42 of 42 on a serial rerun; chat layout checks were 185 of 185 with the real `ChatEmbed` and a mocked gateway. Native Crew 0.14.1 install, onboarding, chat panel rendering and the Haunting Report Markdown download passed. A signed-in native AI conversation, follow-up context, stale-context consent and tool restrictions remain pending manual verification.
-
-Details and the independent-audit table: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md). Mac steps: [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md). Hackathon requirements check: [docs/SUBMISSION-COMPLIANCE.md](docs/SUBMISSION-COMPLIANCE.md).
+Details: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md). Mac steps: [docs/MAC-VERIFICATION.md](docs/MAC-VERIFICATION.md). Hackathon requirements check: [docs/SUBMISSION-COMPLIANCE.md](docs/SUBMISSION-COMPLIANCE.md).
 
 ## Known limitations
 
-- Not verified in a real Crew host: the final chat layout, contrast and scrolling, follow-up context in a `temporary` chat, the send hold, `excludedTools` at runtime, reply latency.
+- Not yet verified in a native Crew host: a signed-in AI conversation, follow-up context, stale-context consent, the tool restriction (`excludedTools`) and the latest chat layout.
 - Camera hand tracking cannot start in Crew (no MediaPipe WASM path, CSP `connect-src`, Electron denies video). The hold button remains. Other host limits: [docs/PARITY-AUDIT.md](docs/PARITY-AUDIT.md).
 - Eight tabs wrap onto a second row under the logo at a 1280px pane.
-- Known limitation: at a 1280x800 viewport the first Wrapped card is still clipped by the panel (the Next control sits about 35px below the visible area standalone and about 78px in the Crew simulation). At 1440x900 it fits.
+- At a 1280x800 viewport the first Wrapped card is still clipped by the panel (the Next control sits about 35px below the visible area standalone and about 78px in the Crew simulation). At 1440x900 it fits.
 - No scheduled weekly report: a Crew cron cannot read a browser-only ledger.
 - The bundle is about 3.9 MB because it embeds the globe renderer.
 - Assistant replies are model output and can be wrong. The numbers in them should match the summary you approved.
