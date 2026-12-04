@@ -2,7 +2,7 @@
 
 A haunted retro creature whose mutations come from your spending. This repository packages the Debt Goblin web app as a Kiro Crew app and adds two Crew-only tabs:
 
-- **Talk to Goblin** (the "Goblin Confessional"): a consent-gated chat with the app's own Kiro Crew agent, which has no tools.
+- **Talk to Goblin** (the "Goblin Confessional"): a consent-gated chat with the app's own Kiro Crew agent, configured with no tools.
 - **Haunting Report**: a report in the creature's voice, generated on your device, with Markdown copy and download.
 
 It is a game about awareness, not financial advice. This project does not claim any effect on anyone's finances.

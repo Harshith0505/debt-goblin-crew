@@ -11,13 +11,13 @@ Commit `fc2be620f2760b1b1ed3e3a1c1bfc2ec1f7c6091`. The independently reproduced 
 | `npx vitest run` | 582 PASS in 62 files |
 | `npm run build` | PASS; the rebuilt Crew ESM matches the committed bundle byte for byte |
 | `npm run verify:release` | 260 PASS, 1 FAIL, 0 SKIP; exit 1 |
-| `npm run browser-checks` | 40 PASS, 2 FAIL (Atlas style comparisons at 1280 and 900 pixels; simulated host) |
+| `npm run browser-checks` | 42 PASS on serial rerun; concurrent run was 40 PASS / 2 Atlas comparison failures |
 | `npm run smoke` | PASS (standalone Chromium) |
 | `npm run chat-layout-checks -- --harness=<dgc-harness-dist>` | 185/185 PASS; upstream v0.14.1 ChatEmbed and CSS, mocked gateway |
 
 Default case-insensitive macOS checkout: typecheck/build failed with TS1149 and the Node 26 run had 570 pass / 12 fail (11 cascading from the casing issue, one Web Locks test assumption). [Native Mac verification](MAC-VERIFICATION.md) is separate. The installed Kiro Crew 0.14.1 CLI installed the committed package in an isolated profile. The real local gateway accepted individual app trust and enable and mounted onboarding in headless Chromium. Fictional hatching and console rendering passed. The native chat panel opened. The Haunting Report Markdown download passed in the actual gateway dashboard. A signed-in model reply, provider history and Electron-specific behavior remain unverified.
 
-The release failure was the last console button row reaching y=804 at 1280×800. The upstream Python manifest check passed. The simulated-host style comparisons failed for Atlas at both pane widths (1 and 35 differences). The snapshots wait a fixed 1.5 seconds, so the failure does not establish a native styling defect. Compare equivalent Atlas render states on the Mac.
+The release failure was the last console button row reaching y=804 at 1280×800. The upstream Python manifest check passed. The first simulated-host run reported Atlas style differences at both pane widths under concurrent load. The serial run passed all 42 checks, including both Atlas comparisons. The harness uses a fixed 1.5 second wait before snapshots, so treat this as a load-sensitive parity check and verify equivalent Atlas states on the Mac.
 
 The next section preserves historical Kiro evidence; its counts should not be read as results on this commit.
 
@@ -30,7 +30,7 @@ Two kinds of evidence, kept apart:
 
 Source of the original: `Harshith0505/kiroween` at `3ca073069bd63a24878d1d59c46112f609180be4`. Environment: Node v22.23.4, Playwright Chromium (headless), uv 0.13.5 with Python 3.12 for the Kiro Crew 0.14.1 validator.
 
-## Final pass (branch `feat/final-polish`, run on the final source)
+### Earlier polish run (branch `feat/final-polish`)
 
 | Command | Result | Detail |
 | --- | --- | --- |
