@@ -77,7 +77,7 @@ Everything in the original app is kept: ledger and CSV import, integer-cent fina
 ## Privacy and permissions
 
 - The ledger stays in your browser storage under `dgcrew:v1`. No account, no server, no analytics.
-- `app.json` requests no permissions (`api` empty, `network`, `storage`, `cron` false).
+- `app.json` requests `api` `['/api/chat']` (for the in-app conversation) and `chatLaunch` (slot prefix `debt-goblin-`, agent `debt-goblin`). `network`, `storage` and `cron` are false.
 - Nothing reaches the agent until you tick consent on the exact message shown. It holds aggregated numbers only: totals in cents, category totals, health, corruption, mutations with evidence summaries and what-if savings. It never holds merchants, transaction descriptions, locations, individual amounts or dates, or the creature's name.
 - Imported descriptions are never sent, so they cannot inject instructions. The agent prompt also says the context is data.
 - A model provider processes whatever you share. Deleting the ledger does not delete chat history.
@@ -104,7 +104,7 @@ npm run browser-checks   # needs: npx playwright install chromium
 
 - Not run inside Kiro Crew. Install, enable, page mount, agent name resolution, `minKiroCrewVersion` and host CSP behaviour are unverified.
 - Camera hand tracking is expected to fall back in Crew, because the MediaPipe WASM files are not part of the single-file bundle. Typed and spoken rituals remain.
-- The chat handoff opens a draft. The agent cannot read your ledger and cannot answer merchant-level questions.
+- Talk to Your Goblin runs as an in-page conversation (chat bubbles, suggested questions) after you consent. It uses the Kiro Crew chat, so the conversation also stays in Kiro Crew history. If the host lacks the needed SDK parts, the app falls back to opening a draft in the Crew chat. Runtime behaviour is NOT VERIFIED. Typed follow-ups use the last shared summary until you share an updated one. The agent cannot read your ledger and cannot answer merchant-level questions.
 - No weekly scheduled report: a Crew cron cannot read the browser-only ledger.
 - The bundle is about 3.9 MB because it embeds the globe renderer.
 - `npm run verify:release` and `npm run sync-csp` come from the original and reference removed hosting files, so they do not run here.

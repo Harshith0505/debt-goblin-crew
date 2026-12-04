@@ -70,3 +70,16 @@ Facts are verified from the v0.14.1 source (tag commit `1a3278d9045a19f6122caecc
 | `npm run smoke` | PASS | Smoke test passed. Screenshots it rewrote were reverted, not part of this change |
 | v0.14.1 `AppManifest.from_dict(app.json).validate()` | PASS | returned `[]`, no "links" warning after the fix. `check_min_version`: minimum 0.14.1 is accepted, a minimum above 0.14.1 is refused |
 | `npm run verify:release` | FAIL (not applicable, not rerun) | Inherited script reads removed `vercel.json`. Not adapted |
+
+## In-page goblin conversation (branch `feat/goblin-conversation`)
+
+Facts come from the v0.14.1 source. Runtime in Kiro Crew stays NOT VERIFIED.
+
+| Command | Result | Detail |
+| --- | --- | --- |
+| `npm run typecheck` | PASS | no errors |
+| `npx vitest run` | PASS | 57 files, 517 tests |
+| `npm run build` | PASS | Standalone build, then `ui/dist/index.mjs` (3,880.93 kB). The bundle contains `createChat` and `ChatEmbed` detection. Only warning: chunk over 500 kB |
+| 0.14.1 Python manifest validator on `app.json` with `chatLaunch` | NOT RUN | The package cannot be imported on the sandbox's Python 3.11 (dataclass `mappingproxy` error). Prefix and agent rules were read from `app_chat_launch.py`, and `src/crew/package.test.ts` checks the shape |
+| `npm run smoke`, `npm run browser-checks` | NOT RUN | Not rerun for this change. Results above are from the earlier tree |
+| Talk to Your Goblin in a Kiro Crew host (`createChat`, `ChatEmbed`, agent selection, renderer, follow-ups) | NOT VERIFIED | No Crew runtime in the sandbox. See `docs/MAC-VERIFICATION.md` |
