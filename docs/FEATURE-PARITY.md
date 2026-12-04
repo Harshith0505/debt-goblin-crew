@@ -20,7 +20,7 @@ Baseline results at import time (historical, Node v22.23.4): `npm run typecheck`
 | 10 | Exorcism ritual (typed, spoken, palm gesture) | `src/ritual/index.ts`, `src/ui/RitualView.tsx`, `src/interaction/*` | `src/ritual/*.test.ts`, `src/interaction/*.test.ts` | Imported |
 | 11 | Optional camera and microphone with consent | `src/interaction/{gesture,speech,voice,audio}.ts`, `src/ui/privacy.ts` | `src/interaction/*.test.ts` | Imported |
 | 12 | Haunted Atlas, WebGL globe and Lite map fallback | `src/atlas/{AtlasView,GlobeGL,LiteGlobe,aggregate,gazetteer,projection,scene}.*` | `src/atlas/AtlasView.test.tsx`, `aggregate.test.ts` | Imported |
-| 13 | Goblin Wrapped, seven cards, PNG summary | `src/atlas/{Wrapped.tsx,wrapped.ts}` | `src/atlas/Wrapped.test.tsx` | Imported |
+| 13 | Goblin Wrapped, seven cards, PNG summary | `src/atlas/{Wrapped.tsx,wrappedCalculations.ts}` | `src/atlas/Wrapped.test.tsx` | Imported |
 | 14 | Local storage, export JSON, Delete all data, cross-tab coordination | `src/storage/*`, `src/ui/{Recovery,state}.*` | `src/storage/*.test.ts`, UI tests | Imported |
 | 15 | Onboarding, quick demo, own CSV import with preview | `src/ui/{Onboarding,forms}.tsx` | UI tests | Imported |
 | 16 | Add expense, Ledger filters, location editor | `src/ui/{Views,LocationEditor}.tsx` | UI tests | Imported |

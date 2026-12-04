@@ -1,7 +1,7 @@
 /* The haunted virtual-pet device, section navigation, speech bubbles, the notice dock and the Possession Lunge. */
 
 /* ---------- Top bar and section navigation ---------- */
-.topbar { position: relative; z-index: var(--z-content); max-width: var(--maxw); margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.topbar { position: relative; z-index: var(--z-content); max-width: var(--maxw); margin: 0 auto 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
 .title { text-align: left; }
 /* Section tabs are tombstones standing on a strip of graveyard ground. The active one rises out of the
  * ground, glows from inside and has a small ghost bobbing on its shoulder. Hover and focus wake two eyes in the arch. */
