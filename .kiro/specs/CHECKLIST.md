@@ -103,6 +103,6 @@ The four hooks in `.kiro/hooks/` are configured and tracked. No execution log fr
 - [x] Location field on the claim form and Set/Edit location on Ledger slips
 - [x] Haunted Atlas tab: globe.gl globe, Lite map fallback, place list, keyboard, receipts, reveal, fog and critters with gating
 - [x] Goblin Wrapped year in review
-- [x] (inherited from the original repo; verify:release fails in this repo because vercel.json was removed) verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
+- [x] (inherited from the original repo; here verify:release runs the Atlas scenarios on the standalone build without the deployed CSP, because vercel.json was not imported) verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
 - [ ] WebGL globe checked on real GPUs and phones (only software-rendered headless Chromium)
 - [ ] Refunds netted at their matched purchase's location (the finance matching exposes only the category)

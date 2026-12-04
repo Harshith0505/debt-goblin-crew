@@ -3,7 +3,7 @@ import { demoTransactions, summarize } from '../finance';
 import { defaultState, derive } from '../ui/state';
 import { formatMoney } from '../util';
 import { ACTUAL_VS_HYPOTHETICAL_REMINDER, buildAgentContext, buildChatMessage, parseContextMessage, sanitizeText, serializeContext, summarizeContext } from './context';
-import { buildHauntingReportMarkdown } from './report';
+import { budgetToneOf, buildHauntingReportMarkdown, buildHauntingReportView } from './report';
 
 const NOW = Date.parse('2025-03-25T12:00:00Z');
 const TODAY = '2025-03-25';
@@ -86,6 +86,32 @@ describe('haunting report', () => {
     const b = buildHauntingReportMarkdown(buildAgentContext({ ...s, pet: { ...s.pet, personality: 'chaotic-goblin' } }, d));
     expect(a).toContain('Corporate Lich');
     expect(a).not.toBe(b);
+  });
+
+  it('keeps the Markdown wording and footer unchanged', () => {
+    const { s, d } = demo();
+    const md = buildHauntingReportMarkdown(buildAgentContext(s, d));
+    expect(md.endsWith('---\nFictional creature. Real arithmetic. Not financial advice. This report contains no merchant names, transaction descriptions or locations.\n')).toBe(true);
+    expect(md).toMatch(/^- Budget pace: [\d.]+ \(1 means exactly on pace\)\.$/m);
+    expect(md).toMatch(/^- Essential spending: \$[\d,.]+\. Net spending: \$[\d,.]+\. Income: \$[\d,.]+\. Refunds: \$[\d,.]+\.$/m);
+  });
+
+  it('builds the on-screen view from the same context, copying every number', () => {
+    const { s, d } = demo();
+    const c = buildAgentContext(s, d);
+    const v = buildHauntingReportView(c);
+    expect(v.totals).toEqual({ essentialCents: c.calculated.essentialCents, netSpendCents: c.calculated.netSpendCents, incomeCents: c.calculated.incomeCents, refundCents: c.calculated.refundCents, recurringChargeCount: c.calculated.recurringChargeCount });
+    expect(v.topDiscretionary).toEqual(c.calculated.categories!.filter((k) => !k.essential).slice(0, 5).map((k) => ({ name: k.name, spentCents: k.spentCents, over: c.calculated.overBudgetCategories.includes(k.name) })));
+    expect(v.hypothetical!.rows.filter((r) => !r.combined).map((r) => r.perMonthCents)).toEqual(c.hypothetical!.scenarios.map((r) => r.perMonthCents));
+    expect(v.hypothetical!.label).toMatch(/^HYPOTHETICAL/);
+    expect(v.mutations).toBe(c.calculated.mutations);
+    expect(budgetToneOf(100)).toBe('warn');
+    expect(budgetToneOf(101)).toBe('over');
+    expect(budgetToneOf(79)).toBe('ok');
+    const none = buildHauntingReportView(buildAgentContext(s, d, { categories: false, mutations: false, simulations: false }));
+    expect(none.topDiscretionary).toBeNull();
+    expect(none.hypothetical).toBeNull();
+    expect(none.mutations).toEqual([]);
   });
 });
 

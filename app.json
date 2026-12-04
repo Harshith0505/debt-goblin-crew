@@ -33,7 +33,7 @@
     "chatLaunch": {
       "keyPrefix": "debt-goblin-",
       "agents": ["debt-goblin"],
-      "memoryModes": ["persistent"]
+      "memoryModes": ["temporary"]
     },
     "events": [],
     "network": false,

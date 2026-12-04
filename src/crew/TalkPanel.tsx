@@ -1,9 +1,17 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { PERSONALITIES } from '../dialogue';
-import { buildAgentContext, buildChatMessage, DEFAULT_CONTEXT_OPTIONS, sanitizeText, serializeContext, SUGGESTED_PROMPTS, summarizeContext } from './context';
-import type { ContextOptions, ContextSummary } from './context';
-import type { Conversation } from './sdk';
+import { useFocusTrap } from '../ui/useFocusTrap';
 import type { ViewProps } from '../ui/Views';
+import { buildAgentContext, buildChatMessage, contextualPrompts, DEFAULT_CONTEXT_OPTIONS, serializeContext, summarizeContext } from './context';
+import type { ContextOptions, ContextSummary } from './context';
+import { GoblinAvatar } from './conversation';
+import type { GoblinLook, SendMeta } from './conversation';
+import type { Conversation } from './sdk';
+import { defaultKv, hashText, loadTalkMemory, saveTalkMemory } from './slot';
+import type { Kv } from './slot';
+import './talk.css';
 
 /** What the panel needs from the host. Injected so the panel never imports the SDK and works without it. */
 export interface AgentAccess {
@@ -14,45 +22,55 @@ export interface AgentAccess {
   reason: string | null;
 }
 
-type Status = { kind: 'idle' } | { kind: 'starting' } | { kind: 'sent' } | { kind: 'error'; text: string };
-
 /** The question line of a re-share, so the agent knows the numbers were refreshed by the person. */
 export const UPDATE_QUESTION = 'Here is an updated summary of my numbers. Please use it from now on.';
 
-const FOLLOW_UPS = SUGGESTED_PROMPTS.slice(0, 4);
-const SEND_ERROR = 'The Debt Goblin agent did not answer the request. Nothing was shared. Check that the app is enabled and trusted in Kiro Crew, then try again.';
-const FOLLOW_UP_ERROR = 'The follow-up could not be sent. Try again in a moment.';
+export const SEND_ERROR = 'The Debt Goblin agent did not answer the request. Nothing was shared. Check that the app is enabled and trusted in Kiro Crew, then try again.';
+export const FOLLOW_UP_ERROR = 'The question could not be sent. Try again in a moment.';
+export const STALE_TEXT = 'Your numbers changed since the goblin last saw them. Questions are paused until you share the update.';
+export const RUNNING_TEXT = 'The goblin is still answering. Your text is back in the box: send it when the reply has finished.';
+export const SHARED_LABEL = 'Financial summary shared with your permission';
 
-function SummaryCard({ summary }: { summary: ContextSummary }) {
+type Status = { kind: 'idle' } | { kind: 'starting' } | { kind: 'drafted' } | { kind: 'error'; text: string };
+type DialogKind = 'start' | 'update' | 'prefs' | 'review';
+type Blocked = null | 'stale' | 'running';
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** How long one turn may keep the composer locked before the panel gives up waiting for the host to report idle. */
+const MAX_TURN_MS = 5 * 60_000;
+
+export function SummaryCard({ summary }: { summary: ContextSummary }) {
   return (
     <div className="dgcrew-summary">
       <p className="dgcrew-summary-creature">{summary.creature}</p>
-      <h4>{summary.actualTitle}</h4>
-      <ul>
-        {summary.actual.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-      {summary.categories.length > 0 && (
-        <>
-          <h4>Biggest categories</h4>
-          <ul>
-            {summary.categories.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {summary.mutations.length > 0 && (
-        <>
-          <h4>Active mutations</h4>
-          <ul>
-            {summary.mutations.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        </>
-      )}
+      <div className="dgcrew-actual">
+        <h4>{summary.actualTitle}</h4>
+        <ul>
+          {summary.actual.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        {summary.categories.length > 0 && (
+          <>
+            <h4>Biggest categories (after refunds)</h4>
+            <ul>
+              {summary.categories.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {summary.mutations.length > 0 && (
+          <>
+            <h4>Active mutations</h4>
+            <ul>
+              {summary.mutations.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
       {summary.hypothetical.length > 0 && (
         <div className="dgcrew-hypo">
           <h4>{summary.hypotheticalTitle}</h4>
@@ -67,260 +85,570 @@ function SummaryCard({ summary }: { summary: ContextSummary }) {
   );
 }
 
+interface DialogProps {
+  kind: DialogKind;
+  question: string;
+  summary: ContextSummary;
+  opts: ContextOptions;
+  onToggle: (k: keyof ContextOptions) => void;
+  message: string;
+  inPage: boolean;
+  stale: boolean;
+  canSend: boolean;
+  opener: HTMLElement | null;
+  onAgree: () => void;
+  onCancel: () => void;
+  onUpdate: () => void;
+}
+
+const TITLES: Record<DialogKind, string> = {
+  start: 'Share your numbers with the goblin?',
+  update: 'Share your updated numbers?',
+  prefs: 'Change what the goblin may see',
+  review: 'What the goblin can see',
+};
+
+/** Renders `node` into the app root when there is one, keeping the .dgc-talk theme tokens via a display:contents wrapper. */
+function withPortal(host: Element | null, node: ReactNode) {
+  return host ? createPortal(<div className="dgc-talk dgc-talk-portal">{node}</div>, host) : node;
+}
+
+/** The consent dialog. Modal, focus-trapped, Escape closes, focus returns to the control that opened it. */
+function ConsentDialog(p: DialogProps) {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, ref, ref, () => p.opener, p.onCancel);
+  const review = p.kind === 'review';
+  return (
+    <div className="modal-backdrop dgc-backdrop" onClick={p.onCancel}>
+      <div className="card modal dgc-modal" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`} onClick={(e) => e.stopPropagation()}>
+        <h3 id={`${id}-t`} className="modal-title">
+          {TITLES[p.kind]}
+        </h3>
+        <p id={`${id}-d`} className="dgc-modal-desc">
+          {review
+            ? p.stale
+              ? 'Your numbers changed after you shared them. Below is what would be shared now. The goblin still has the older summary until you share the update.'
+              : 'This is the summary the goblin received, built on your device from your ledger. Nothing else was shared.'
+            : 'The goblin can only answer from what you share. Read the summary, choose the sections, and press Agree & send. Nothing is sent before that.'}
+        </p>
+        {!review && (
+          <p className="dgc-modal-q">
+            <span className="small">Your question</span> {p.question}
+          </p>
+        )}
+        <SummaryCard summary={p.summary} />
+        {!review && (
+          <fieldset className="dgcrew-fieldset">
+            <legend>The goblin may see</legend>
+            <p className="small">Always: totals, budget use, health and corruption. Never: merchant names, transaction descriptions, single purchases, dates of purchases, places or your creature's name.</p>
+            <label className="check">
+              <input type="checkbox" checked={p.opts.categories} onChange={() => p.onToggle('categories')} /> Category totals
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={p.opts.mutations} onChange={() => p.onToggle('mutations')} /> Active mutations and their evidence summaries
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={p.opts.simulations} onChange={() => p.onToggle('simulations')} /> What-if savings from the simulation engine (labelled hypothetical)
+            </label>
+          </fieldset>
+        )}
+        <ul className="dgc-disclose">
+          <li>The model provider behind Kiro Crew processes this message and the reply. Kiro Crew sends it there, not Debt Goblin.</li>
+          <li>
+            The full shared summary stays in Kiro Crew's native chat history and sidebar, even though this view hides it. Deleting your ledger in Debt Goblin does <strong>not</strong> delete the Kiro Crew or provider conversation history. Remove old chats in Kiro Crew yourself.
+          </li>
+          {p.inPage ? (
+            <li>The chat is a temporary Kiro Crew chat: Kiro Crew does not save it to memory or feed your other memories into it. The transcript is still kept in Kiro Crew's history.</li>
+          ) : (
+            <li>This host cannot show the chat here. Agree opens Kiro Crew's chat page with an unsent draft; nothing is sent until you press send there.</li>
+          )}
+        </ul>
+        <details className="dgcrew-advanced">
+          <summary>{review ? 'Advanced: the exact data block' : 'Advanced: exact message that will be sent'}</summary>
+          <p className="small">{review ? (p.stale ? 'Word for word the data block an update would share.' : 'Word for word the data block the goblin received.') : 'Word for word what is sent to the agent.'}</p>
+          <pre className="dgcrew-pre" tabIndex={0} aria-label={review ? 'Exact data block shared with the agent' : 'Exact message that will be shared with the agent'}>
+            {p.message}
+          </pre>
+        </details>
+        <div className="row dgc-modal-actions">
+          {review ? (
+            <>
+              {p.stale && (
+                <button type="button" className="btn" onClick={p.onUpdate}>
+                  Update financial context
+                </button>
+              )}
+              <button type="button" className="btn alt" onClick={p.onCancel}>
+                Close
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" disabled={!p.canSend} onClick={p.onAgree}>
+                {p.inPage ? 'Agree & send' : 'Agree & open draft'}
+              </button>
+              <button type="button" className="btn alt" onClick={p.onCancel}>
+                Cancel
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Talk to Your Goblin. Shows a readable summary of what would be shared (the exact text sits in an Advanced section),
- * asks for explicit consent, then starts a real Kiro Crew chat with the Debt Goblin agent and shows it in the page.
- * Nothing is created or sent before the consent box is ticked and the button is pressed. When the numbers change after
- * sharing, follow-up chips stop and the person must consent again to share the updated summary into the same chat.
+ * Goblin Confessional: talk to the Debt Goblin agent about your numbers. The conversation UI shows first; the first
+ * question opens a consent dialog with the readable summary, section choices, disclosures and the exact text. Only
+ * "Agree & send" creates the chat and posts the context, once. Follow-ups (chips or typed into the embed, which routes
+ * through onSend) carry only the question. When the numbers change, sends stop until the person shares the update.
  * This panel never changes transactions, budgets or creature state: it only receives read access through ViewProps.
- * Runtime behaviour in a real Kiro Crew host is NOT VERIFIED.
  */
-export function TalkPanel({ state, d, agent }: ViewProps & { agent: AgentAccess }) {
-  const [opts, setOpts] = useState<ContextOptions>(DEFAULT_CONTEXT_OPTIONS);
-  const [question, setQuestion] = useState(SUGGESTED_PROMPTS[4]);
-  // Consent is bound to the exact text it was given for: any change to the question, sections or ledger withdraws it.
-  const [consentedTo, setConsentedTo] = useState<string | null>(null);
+export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps & { agent: AgentAccess; storage?: Kv | null; pollMs?: number }) {
+  const conversation = agent.conversation ?? null;
+  const [kv] = useState<Kv | null>(() => (storage === undefined ? defaultKv() : storage));
+  const [memory] = useState(() => (conversation ? loadTalkMemory(kv) : null));
+  const [opts, setOpts] = useState<ContextOptions>(memory?.opts ?? DEFAULT_CONTEXT_OPTIONS);
+  const [slotKey, setSlotKey] = useState<string | null>(memory?.slotKey ?? null);
+  /** Fingerprint of the serialized context the goblin last received in this conversation. */
+  const [sharedHash, setSharedHash] = useState<string | null>(memory?.sharedHash ?? null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const [slotKey, setSlotKey] = useState<string | null>(null);
-  /** Serialized context the goblin last saw in this conversation. */
-  const [sharedCtx, setSharedCtx] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [dialog, setDialog] = useState<{ kind: DialogKind; question: string; opener: HTMLElement | null } | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusyState] = useState(false);
+  const [running, setRunningState] = useState(false);
+  const [blocked, setBlocked] = useState<Blocked>(null);
   const [followUpError, setFollowUpError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [gone, setGone] = useState(false);
   /** A slot created by a start whose first send failed, reused by the retry so no empty chat is left behind. */
   const pendingSlot = useRef<string | null>(null);
+  const lastQuestion = useRef('');
   const id = useId();
 
-  const conversation = agent.conversation ?? null;
-  const inChat = slotKey !== null;
   const ctx = useMemo(() => buildAgentContext(state, d, opts), [state, d, opts]);
-  const ctxText = useMemo(() => serializeContext(ctx), [ctx]);
-  const message = useMemo(() => buildChatMessage(inChat ? UPDATE_QUESTION : question, ctx), [inChat, question, ctx]);
+  const ctxHash = useMemo(() => hashText(serializeContext(ctx)), [ctx]);
+  const fullCtx = useMemo(() => buildAgentContext(state, d, DEFAULT_CONTEXT_OPTIONS), [state, d]);
+  const chips = useMemo(() => contextualPrompts(fullCtx), [fullCtx]);
   const summary = useMemo(() => summarizeContext(ctx), [ctx]);
-  const consented = consentedTo === message;
+  const look = useMemo<GoblinLook>(() => ({ stage: state.pet.stage, vessel: state.vessel, layers: d.mutations.flatMap((m) => m.layers), name: state.pet.name }), [state.pet.stage, state.vessel, state.pet.name, d.mutations]);
+
+  const inChat = !!conversation && slotKey !== null;
+  const stale = inChat && sharedHash !== ctxHash;
   const empty = state.transactions.length === 0;
   const unavailable = !conversation && agent.launcher === null;
-  const stale = inChat && sharedCtx !== ctxText;
   const personality = PERSONALITIES[state.pet.personality].name;
+  const dialogQuestion = dialog ? (dialog.kind === 'start' ? dialog.question : UPDATE_QUESTION) : '';
+  const message = useMemo(() => (dialog ? buildChatMessage(dialogQuestion, ctx) : ''), [dialog, dialogQuestion, ctx]);
+  const thinking = busy || running || status.kind === 'starting';
 
-  const start = async () => {
-    if (!consented || busy || !conversation) return;
-    setBusy(true);
-    setStatus({ kind: 'starting' });
-    try {
-      const key = pendingSlot.current ?? (await conversation.start(`Debt Goblin: ${personality}`));
-      pendingSlot.current = key;
-      await conversation.send(key, message);
-      pendingSlot.current = null;
-      setSlotKey(key);
-      setSharedCtx(ctxText);
-      setConsentedTo(null);
-      setFollowUpError(false);
-      setStatus({ kind: 'sent' });
-    } catch {
-      // The error text is fixed on purpose: it never echoes the message or any figure.
-      setStatus({ kind: 'error', text: SEND_ERROR });
-    } finally {
-      setBusy(false);
-    }
+  // Refs for the send handler the embed calls: it must see the latest state, whenever the embed calls it.
+  const live = useRef({ conversation, slotKey, stale, busy, running });
+  live.current = { conversation, slotKey, stale, busy, running };
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const setBusy = (v: boolean) => {
+    live.current.busy = v;
+    setBusyState(v);
   };
+  const setRunning = useCallback((v: boolean) => {
+    live.current.running = v;
+    if (alive.current) setRunningState(v);
+    if (!v) setBlocked((b) => (b === 'running' ? null : b));
+  }, []);
 
-  const shareUpdate = async () => {
-    if (!consented || busy || !conversation || !slotKey) return;
-    setBusy(true);
-    setStatus({ kind: 'starting' });
-    try {
-      await conversation.send(slotKey, message);
-      setSharedCtx(ctxText);
-      setConsentedTo(null);
-      setStatus({ kind: 'sent' });
-    } catch {
-      setStatus({ kind: 'error', text: SEND_ERROR });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const watch = useRef(0);
+  /**
+   * Waits until the host reports the slot idle (GET /api/chat/slots/{key}). A turn that has not been seen running
+   * after three reads, or three failed reads, counts as finished, and no turn holds the lock past MAX_TURN_MS.
+   */
+  const waitIdle = useCallback(
+    async (key: string): Promise<'idle' | 'gone'> => {
+      const st = live.current.conversation?.status;
+      const mine = ++watch.current;
+      if (!st) {
+        setRunning(false);
+        return 'idle';
+      }
+      setRunning(true);
+      let seen = false;
+      let misses = 0;
+      const until = Date.now() + MAX_TURN_MS;
+      while (alive.current && mine === watch.current && Date.now() < until) {
+        let r: { running: boolean } | null | undefined;
+        try {
+          r = await st(key);
+        } catch {
+          r = undefined;
+        }
+        if (r === null) {
+          if (mine === watch.current) setRunning(false);
+          return 'gone';
+        }
+        if (r?.running) seen = true;
+        else if (seen || ++misses >= 3) break;
+        await sleep(pollMs);
+      }
+      if (mine === watch.current) setRunning(false);
+      return 'idle';
+    },
+    [pollMs, setRunning],
+  );
 
-  const openDraft = async () => {
-    if (!consented || !agent.launcher) return;
-    setStatus({ kind: 'idle' });
-    try {
-      await agent.launcher.openDraft(message);
-      setStatus({ kind: 'sent' });
-    } catch {
-      setStatus({ kind: 'error', text: SEND_ERROR });
-    }
-  };
+  const remember = (key: string | null, hash: string | null, o: ContextOptions) => saveTalkMemory(kv, key ? { slotKey: key, sharedHash: hash, opts: o } : null);
 
-  const followUp = async (text: string) => {
-    if (!conversation || !slotKey || stale || busy) return;
-    setBusy(true);
-    setFollowUpError(false);
-    try {
-      await conversation.send(slotKey, sanitizeText(text, 500));
-    } catch {
-      setFollowUpError(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const newConversation = () => {
+  const forget = () => {
+    watch.current++;
     pendingSlot.current = null;
     setSlotKey(null);
-    setSharedCtx(null);
-    setConsentedTo(null);
+    setSharedHash(null);
+    setRunning(false);
+    setBlocked(null);
     setFollowUpError(false);
     setStatus({ kind: 'idle' });
+    setMenuOpen(false);
+    remember(null, null, opts);
+  };
+
+  // A resumed conversation: check once that the slot still exists and whether a turn is still running.
+  useEffect(() => {
+    if (!memory || !conversation?.status) return;
+    let cancelled = false;
+    void conversation.status(memory.slotKey).then(
+      (r) => {
+        if (cancelled) return;
+        if (r === null) {
+          setGone(true);
+          forget();
+        } else if (r.running) void waitIdle(memory.slotKey);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Runs once for the record read at mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Posts one question (no context) into the conversation, then holds until the turn finishes. */
+  const deliver = useCallback(
+    async (key: string, text: string, sendId?: string) => {
+      const conv = live.current.conversation;
+      if (!conv) throw new Error('no conversation');
+      setBusy(true);
+      setRunning(true);
+      try {
+        await conv.send(key, text, sendId ? { sendId } : undefined);
+      } catch (e) {
+        setRunning(false);
+        setBusy(false);
+        throw e;
+      }
+      try {
+        const r = await waitIdle(key);
+        if (r === 'gone' && alive.current) {
+          setGone(true);
+          forget();
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    // forget only touches setters and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setRunning, waitIdle],
+  );
+
+  /**
+   * ChatEmbed's onSend: every typed follow-up comes here instead of the generic POST. A rejection makes the embed hand
+   * the text back to the composer (ChatEmbed.tsx L1131-1142), so nothing typed is lost when a send is refused.
+   */
+  const onSend = useCallback(
+    async (text: string, meta?: SendMeta) => {
+      const s = live.current;
+      if (!s.slotKey || !s.conversation) throw new Error('no conversation');
+      if (s.stale) {
+        setBlocked('stale');
+        throw new Error('stale context');
+      }
+      if (s.busy || s.running) {
+        setBlocked('running');
+        throw new Error('turn running');
+      }
+      setBlocked(null);
+      setFollowUpError(false);
+      await deliver(s.slotKey, text, meta?.sendId);
+    },
+    [deliver],
+  );
+
+  const openDialog = (kind: DialogKind, question = '') => {
+    setMenuOpen(false);
+    // Switching from one dialog to another keeps the control that opened the first, so focus returns there.
+    setDialog((cur) => ({ kind, question, opener: cur?.opener ?? (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null) }));
+  };
+  const closeDialog = () => setDialog(null);
+
+  /** A chip or the pre-chat box. Before any share it asks for consent; in a chat it sends only the question. */
+  const ask = (text: string) => {
+    const q = text.trim();
+    if (!q || unavailable || empty) return;
+    if (!inChat) {
+      lastQuestion.current = q;
+      openDialog('start', q);
+      return;
+    }
+    if (stale) {
+      setBlocked('stale');
+      return;
+    }
+    if (busy || running) {
+      setBlocked('running');
+      return;
+    }
+    setFollowUpError(false);
+    deliver(slotKey!, q).catch(() => {
+      if (alive.current) setFollowUpError(true);
+    });
+  };
+
+  const agree = async () => {
+    if (!dialog || dialog.kind === 'review') return;
+    // Consent is to exactly this text, as shown in the dialog at the moment of the click.
+    const text = message;
+    const hash = ctxHash;
+    const kind = dialog.kind;
+    const shareOpts = opts;
+    closeDialog();
+    if (!conversation) {
+      if (!agent.launcher) return;
+      try {
+        await agent.launcher.openDraft(text);
+        setStatus({ kind: 'drafted' });
+      } catch {
+        setStatus({ kind: 'error', text: SEND_ERROR });
+      }
+      return;
+    }
+    setStatus({ kind: 'starting' });
+    setBusy(true);
+    setGone(false);
+    try {
+      let key = kind === 'start' ? null : slotKey;
+      if (!key) {
+        key = pendingSlot.current ?? (await conversation.start(`Debt Goblin: ${personality}`));
+        pendingSlot.current = key;
+      }
+      setRunning(true);
+      await conversation.send(key, text);
+      pendingSlot.current = null;
+      setSlotKey(key);
+      setSharedHash(hash);
+      remember(key, hash, shareOpts);
+      setBlocked(null);
+      setFollowUpError(false);
+      setDraft('');
+      setStatus({ kind: 'idle' });
+      setBusy(false);
+      void waitIdle(key);
+    } catch {
+      // The error text is fixed on purpose: it never echoes the message or any figure.
+      setRunning(false);
+      setBusy(false);
+      setStatus({ kind: 'error', text: SEND_ERROR });
+    }
   };
 
   const toggle = (k: keyof ContextOptions) => setOpts((o) => ({ ...o, [k]: !o[k] }));
 
-  const chips = (
-    <div className="dgcrew-followups">
-      <div className="dgcrew-chips" role="group" aria-label="Suggested follow-up questions">
-        {FOLLOW_UPS.map((p) => (
-          <button key={p} type="button" className="btn tiny alt" disabled={stale || busy} onClick={() => void followUp(p)}>
-            {p}
-          </button>
-        ))}
-      </div>
+  const submitDraft = (e: FormEvent) => {
+    e.preventDefault();
+    ask(draft);
+  };
+  const draftKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      ask(draft);
+    }
+  };
+
+  const dot = unavailable ? 'off' : status.kind === 'error' || followUpError ? 'error' : thinking ? 'thinking' : 'idle';
+  const dotLabel = { off: 'Unavailable', error: 'Having trouble', thinking: 'Thinking...', idle: inChat ? 'Listening' : 'Waiting for your question' }[dot];
+  const chipsDisabled = unavailable || empty || thinking || stale;
+
+  const chipRow = (
+    <div className="dgc-chips" role="group" aria-label="Suggested questions">
+      {chips.map((p) => (
+        <button key={p} type="button" className="dgc-chip" disabled={chipsDisabled} onClick={() => ask(p)}>
+          {p}
+        </button>
+      ))}
+    </div>
+  );
+
+  const notices = (
+    <>
+      {blocked === 'running' && running && (
+        <p className="dgc-note" role="status">
+          {RUNNING_TEXT}
+        </p>
+      )}
       {followUpError && (
-        <p className="dgcrew-alert" role="alert">
+        <p className="dgcrew-alert dgc-note" role="alert">
           {FOLLOW_UP_ERROR}
         </p>
       )}
-    </div>
-  );
-
-  const consentBlock = (label: string, action: () => void, buttonText: string) => (
-    <>
-      <details className="dgcrew-advanced">
-        <summary>Advanced: exact message that will be sent</summary>
-        <p className="small">This is word for word what is sent to the agent.</p>
-        <pre className="dgcrew-pre" tabIndex={0} aria-label="Exact message that will be shared with the agent">{message}</pre>
-      </details>
-      <label className="check dgcrew-consent">
-        <input type="checkbox" checked={consented} disabled={unavailable || empty || busy} onChange={(e) => setConsentedTo(e.target.checked ? message : null)} />
-        {label}
-      </label>
-      <div className="row">
-        <button type="button" className="btn" disabled={!consented || unavailable || empty || busy} onClick={action}>
-          {buttonText}
-        </button>
-      </div>
     </>
   );
 
-  const sections = (
-    <fieldset className="dgcrew-fieldset">
-      <legend>{inChat ? 'What the goblin may see' : '2. Choose what the goblin may see'}</legend>
-      <p className="small">Always included: totals, budget use, creature health and corruption. Never included by the app: merchant names, transaction descriptions, individual purchases, dates of purchases, places, or the creature's name. Text you type yourself (your question and custom category names) is sent as written, so check the exact message in the Advanced section before you consent.</p>
-      <label className="check">
-        <input type="checkbox" checked={opts.categories} onChange={() => toggle('categories')} /> Category totals
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={opts.mutations} onChange={() => toggle('mutations')} /> Active mutations and their evidence summaries
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={opts.simulations} onChange={() => toggle('simulations')} /> What-if savings from the simulation engine (labelled hypothetical)
-      </label>
-    </fieldset>
-  );
-
-  const disclosure = (
-    <div className="privacy-card">
-      <h3>Before you share</h3>
-      <ul>
-        <li>The model provider behind Kiro Crew may process this message and the answer. Kiro Crew, not Debt Goblin, sends it there.</li>
-        <li>Deleting your ledger in Debt Goblin does <strong>not</strong> necessarily delete the conversation history. Remove old chats in Kiro Crew yourself.</li>
-        {conversation ? (
-          <li>This is a normal Kiro Crew chat with the Debt Goblin agent and it stays in your Kiro Crew chat history. Debt Goblin sends nothing until you press the button below.</li>
-        ) : (
-          <li>Debt Goblin sends nothing on its own. The message waits as an unsent draft until you press send in the chat.</li>
-        )}
-      </ul>
-    </div>
-  );
+  // The dialog is drawn at the app root, not inside the panel: the panel's stacking context (z-index 1 inside the
+  // z-index 2 layout) would otherwise put the notices strip and the possession plate (z-index 5) above the dialog.
+  const portalHost = rootRef.current?.closest('.app') ?? null;
 
   return (
-    <div className="dgcrew-talk">
-      <h2 className="sm-title">Talk to Your Goblin</h2>
-      <p className="small">Ask your {personality} about your numbers. The agent speaks in the personality you picked. It explains what the app calculated, keeps real spending apart from hypothetical savings, and cannot add, change or delete anything.</p>
+    <div className="dgc-talk" ref={rootRef}>
+      <header className="dgc-head">
+        <span className="dgc-head-frame" aria-hidden="true">
+          <GoblinAvatar look={look} scale={2} className="dgc-head-avatar" />
+        </span>
+        <div className="dgc-head-text">
+          <h2 className="dgc-title">Goblin Confessional</h2>
+          <p className="dgc-sub">
+            <span className="dgc-name">{personality}</span>
+            <span className={`dgc-dot dgc-dot-${dot}`} aria-hidden="true" />
+            <span className="dgc-state" aria-live="polite">
+              {dotLabel}
+            </span>
+          </p>
+        </div>
+        {inChat && (
+          <div className="dgc-ctx" onKeyDown={(e) => e.key === 'Escape' && menuOpen && (e.stopPropagation(), setMenuOpen(false))}>
+            <span className={`dgc-ctx-label ${stale ? 'stale' : ''}`}>{stale ? 'Numbers changed since you shared' : SHARED_LABEL}</span>
+            <button type="button" className="dgc-ctx-btn" aria-expanded={menuOpen} aria-controls={`${id}-menu`} onClick={() => setMenuOpen((o) => !o)}>
+              Sharing
+            </button>
+            {menuOpen && (
+              <div id={`${id}-menu`} className="dgc-ctx-menu">
+                <button type="button" onClick={() => openDialog('review')}>
+                  Review shared info
+                </button>
+                <button type="button" disabled={thinking} onClick={() => openDialog('update')}>
+                  Update financial context
+                </button>
+                <button type="button" disabled={thinking} onClick={() => openDialog('prefs')}>
+                  Change sharing preferences
+                </button>
+                <button type="button" onClick={forget}>
+                  New conversation
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </header>
 
       {unavailable && (
-        <p className="dgcrew-alert" role="alert">
+        <p className="dgcrew-alert dgc-note" role="alert">
           <b>The goblin agent is unavailable.</b> {agent.reason} Everything else in Debt Goblin keeps working without it.
         </p>
       )}
-      {empty && <p className="small">There is nothing to share yet. Add an expense or load the demo ledger first.</p>}
-
-      {inChat && conversation && slotKey && (
-        <section className="dgcrew-chat" aria-label="Conversation with your goblin">
-          {stale && (
-            <p className="dgcrew-stale" role="status">
-              <b>Your numbers changed since the goblin last saw them.</b> Follow-up questions are paused. Anything you type in the chat box is answered from the older summary. Review and share the updated summary below to refresh it.
-            </p>
-          )}
-          <conversation.Embed slotKey={slotKey} aboveComposer={chips} />
-          <div className="row">
-            <button type="button" className="btn tiny alt" onClick={newConversation}>
-              New conversation
-            </button>
-          </div>
-          {sections}
-          {stale && (
-            <>
-              <SummaryCard summary={summary} />
-              {disclosure}
-              {consentBlock('I agree to share exactly the updated message in the Advanced section with the Debt Goblin agent.', () => void shareUpdate(), 'Share updated summary')}
-            </>
-          )}
-        </section>
+      {gone && !inChat && <p className="dgc-note small">The previous conversation is no longer available in Kiro Crew, so a new one starts with your next question.</p>}
+      {stale && (
+        <div className="dgcrew-stale dgc-note" role="status">
+          <span>
+            <b>{STALE_TEXT}</b>
+          </span>
+          <button type="button" className="btn tiny" onClick={() => openDialog('update')} disabled={thinking}>
+            Update financial context
+          </button>
+        </div>
       )}
-
-      {!inChat && (
-        <>
-          <fieldset className="dgcrew-fieldset">
-            <legend>1. Pick a question</legend>
-            <div className="dgcrew-chips">
-              {SUGGESTED_PROMPTS.map((p) => (
-                <button key={p} type="button" className={`btn tiny alt ${question === p ? 'on' : ''}`} aria-pressed={question === p} onClick={() => setQuestion(p)}>
-                  {p}
-                </button>
-              ))}
-            </div>
-            <div className="field">
-              <label htmlFor={`${id}-q`}>Or write your own</label>
-              <textarea id={`${id}-q`} rows={2} maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} />
-            </div>
-          </fieldset>
-
-          {sections}
-
-          <fieldset className="dgcrew-fieldset">
-            <legend>3. Review what will be shared</legend>
-            <SummaryCard summary={summary} />
-          </fieldset>
-
-          {disclosure}
-
-          {conversation
-            ? consentBlock('I agree to share exactly the message in the Advanced section with the Debt Goblin agent.', () => void start(), 'Start conversation')
-            : consentBlock('I agree to share exactly the message in the Advanced section with the Debt Goblin agent.', () => void openDraft(), 'Open chat with the goblin')}
-          {!conversation && agent.launcher && <p className="small">This host cannot show the chat inside Debt Goblin, so this opens the full Kiro Crew chat page with an unsent draft instead.</p>}
-        </>
-      )}
-
-      <p className="small dgcrew-loading" role="status" aria-live="polite">
-        {status.kind === 'starting' && 'The goblin is stirring...'}
-        {status.kind === 'sent' && !conversation && 'The draft is waiting in the Kiro Crew chat. Read it, then press send there, or close the chat to share nothing.'}
-        {status.kind === 'sent' && conversation && 'Shared. The goblin is reading your summary.'}
-      </p>
       {status.kind === 'error' && (
-        <p className="dgcrew-alert" role="alert">
-          {status.text}
-        </p>
+        <div className="dgcrew-alert dgc-note" role="alert">
+          <span>{status.text}</span>
+          <button type="button" className="btn tiny alt" onClick={() => openDialog(inChat ? 'update' : 'start', lastQuestion.current)}>
+            Try again
+          </button>
+        </div>
       )}
+
+      <section className="dgc-stage" aria-label="Conversation with your goblin">
+        {inChat && conversation ? (
+          <conversation.Embed
+            slotKey={slotKey!}
+            look={look}
+            onSend={onSend}
+            aboveComposer={
+              <div className="dgc-above">
+                {notices}
+                {chipRow}
+              </div>
+            }
+          />
+        ) : (
+          <>
+            <div className="dgc-empty">
+              <span className="dgc-empty-frame" aria-hidden="true">
+                <GoblinAvatar look={look} scale={4} className="dgc-empty-avatar" />
+              </span>
+              <p className="dgc-empty-title">{empty ? 'Nothing to confess yet.' : 'The confessional is open.'}</p>
+              <p className="dgc-empty-text">
+                {empty
+                  ? 'Add an expense or load the demo ledger first, then come back and ask.'
+                  : `Ask your ${personality} about this period's numbers. Before anything is sent you will see exactly what is shared, and nothing leaves until you agree.`}
+              </p>
+              <p className="dgc-ctx-label">Nothing shared yet</p>
+            </div>
+            <div className="dgc-composer">
+              {notices}
+              {chipRow}
+              <form className="dgc-form" onSubmit={submitDraft}>
+                <label htmlFor={`${id}-q`} className="sr-only">
+                  Your question for the goblin
+                </label>
+                <textarea id={`${id}-q`} rows={1} maxLength={500} value={draft} placeholder="Confess a question..." disabled={unavailable || empty || thinking} onChange={(e) => setDraft(e.target.value)} onKeyDown={draftKey} />
+                <button type="submit" className="btn dgc-send" disabled={unavailable || empty || thinking || !draft.trim()}>
+                  Ask
+                </button>
+              </form>
+              {!conversation && agent.launcher && <p className="small dgc-hint">This host cannot show the chat here, so asking opens Kiro Crew's chat page with an unsent draft.</p>}
+              <p className="small dgc-hint" role="status" aria-live="polite">
+                {status.kind === 'starting' && 'The goblin is stirring...'}
+                {status.kind === 'drafted' && 'The draft is waiting in the Kiro Crew chat. Read it, then press send there, or close the chat to share nothing.'}
+              </p>
+            </div>
+          </>
+        )}
+      </section>
+
+      {dialog &&
+        withPortal(
+          portalHost,
+          <ConsentDialog
+            kind={dialog.kind}
+            question={dialogQuestion}
+            summary={summary}
+            opts={opts}
+            onToggle={toggle}
+            message={dialog.kind === 'review' ? '```debt-goblin-context\n' + serializeContext(ctx) + '\n```' : message}
+            inPage={!!conversation}
+            stale={stale}
+            canSend={!empty && !unavailable && !busy}
+            opener={dialog.opener}
+            onAgree={() => void agree()}
+            onCancel={closeDialog}
+            onUpdate={() => openDialog('update')}
+          />,
+        )}
     </div>
   );
 }

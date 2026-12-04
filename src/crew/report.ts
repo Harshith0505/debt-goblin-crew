@@ -1,5 +1,7 @@
+import { candidateLines, TEMPLATES } from '../dialogue';
+import type { DialogueContext } from '../dialogue';
 import { HAUNTING_FOOTER } from '../grimoire';
-import { formatMoney } from '../util';
+import { formatMoney, pickAvoiding } from '../util';
 import type { PersonalityId } from '../pet';
 import type { AgentContext } from './context';
 
@@ -117,8 +119,120 @@ export function buildHauntingReportMarkdown(ctx: AgentContext): string {
   lines.push('');
 
   lines.push(`> ${v.close}`, '');
-  lines.push('---', `${HAUNTING_FOOTER} This report contains no merchant names, transaction descriptions or locations.`, '');
+  lines.push('---', `${HAUNTING_FOOTER} ${REPORT_PRIVACY_LINE}`, '');
   return lines.join('\n');
 }
 
 export const REPORT_FILENAME = 'debt-goblin-haunting-report.md';
+
+/** Line under the report, shared by the Markdown and the on-screen report. */
+export const REPORT_PRIVACY_LINE = 'This report contains no merchant names, transaction descriptions or locations.';
+
+export type BudgetTone = 'ok' | 'warn' | 'over';
+
+/** Same thresholds as the Status hero card (src/ui/Views.tsx StatusView): over 100% is over, 80% or more is close. */
+export const budgetToneOf = (usedPercent: number): BudgetTone => (usedPercent > 100 ? 'over' : usedPercent >= 80 ? 'warn' : 'ok');
+
+export interface ReportSavingsRow {
+  label: string;
+  combined: boolean;
+  removedThisPeriodCents: number;
+  perWeekCents: number;
+  perMonthCents: number;
+  perYearCents: number;
+}
+
+/**
+ * The on-screen Haunting Report. Every value is copied from AgentContext (the engine outputs), never recomputed,
+ * so the panel and the Markdown always show the same numbers. Only presentation choices are made here: which
+ * categories are the biggest discretionary ones (already sorted by the engine), and the budget tone.
+ */
+export interface HauntingReportView {
+  title: 'Haunting Report';
+  personalityId: string;
+  personality: string;
+  stage: string;
+  period: AgentContext['period'];
+  voice: { open: string; calm: string; close: string };
+  budget: { discretionaryCents: number; monthlyBudgetCents: number; usedPercent: number; paceRatio: number; tone: BudgetTone };
+  totals: { essentialCents: number; netSpendCents: number; incomeCents: number; refundCents: number; recurringChargeCount: number };
+  overBudgetCategories: string[];
+  vitals: { health: number; corruption: number };
+  /** Up to five non-essential categories, largest first, in the engine's order. Null when categories were not included. */
+  topDiscretionary: { name: string; spentCents: number; over: boolean }[] | null;
+  mutations: NonNullable<AgentContext['calculated']['mutations']>;
+  recovery: { mutation: string; label: string }[];
+  reflections: string[];
+  /** Null when simulations were not included. An empty `rows` means the simulation found nothing to remove. */
+  hypothetical: { label: string; rows: ReportSavingsRow[] } | null;
+  footer: string;
+}
+
+export const TOP_DISCRETIONARY = 5;
+
+export function buildHauntingReportView(ctx: AgentContext): HauntingReportView {
+  const id = ctx.creature.personalityId as PersonalityId;
+  const voice = VOICE[id] ?? VOICE['sarcastic-accountant'];
+  const c = ctx.calculated;
+  const over = new Set(c.overBudgetCategories);
+  const muts = c.mutations ?? [];
+  const h = ctx.hypothetical;
+  return {
+    title: 'Haunting Report',
+    personalityId: ctx.creature.personalityId,
+    personality: ctx.creature.personality,
+    stage: ctx.creature.stage,
+    period: ctx.period,
+    voice,
+    budget: { discretionaryCents: c.discretionaryCents, monthlyBudgetCents: c.monthlyDiscretionaryBudgetCents, usedPercent: c.budgetUsedPercent, paceRatio: c.paceRatio, tone: budgetToneOf(c.budgetUsedPercent) },
+    totals: { essentialCents: c.essentialCents, netSpendCents: c.netSpendCents, incomeCents: c.incomeCents, refundCents: c.refundCents, recurringChargeCount: c.recurringChargeCount },
+    overBudgetCategories: c.overBudgetCategories,
+    vitals: { health: ctx.creature.healthOutOf100, corruption: ctx.creature.corruptionOutOf100 },
+    topDiscretionary: c.categories
+      ? c.categories
+          .filter((k) => !k.essential)
+          .slice(0, TOP_DISCRETIONARY)
+          .map((k) => ({ name: k.name, spentCents: k.spentCents, over: over.has(k.name) }))
+      : null,
+    mutations: muts,
+    recovery: muts.filter((x) => !x.benign && x.suggestedRecovery).map((x) => ({ mutation: x.name, label: x.suggestedRecovery })),
+    reflections: reflectionPrompts(ctx),
+    hypothetical: h
+      ? {
+          label: h.label,
+          rows: [...h.scenarios.map((s) => ({ ...s, combined: false })), ...(h.combined ? [{ ...h.combined, combined: true }] : [])],
+        }
+      : null,
+    footer: `${HAUNTING_FOOTER} ${REPORT_PRIVACY_LINE}`,
+  };
+}
+
+/**
+ * Facts a closing remark may use. Merchant names and the amount of a single purchase are left out, so the remark
+ * keeps the report's promise (aggregates only). Everything else is an aggregate from collectFacts in src/dialogue.
+ */
+const TEMPLATE_PERSONALITY = new Map(TEMPLATES.map((t) => [t.id, t.personality]));
+
+const PRIVATE_FACT = /Merchant$|^coffeeAmount$/;
+
+export interface ClosingRemark {
+  id: string;
+  text: string;
+  /** The calculated values the line was built from (src/dialogue collectFacts). */
+  facts: Record<string, string>;
+}
+
+/**
+ * A closing remark from the existing dialogue templates, in the selected personality's voice when one fits.
+ * Same priorities as generateLine (possession lines first in possession, generic lines last) and a seed fixed by
+ * the period, so the same ledger always gets the same remark. Null when no template fits.
+ */
+export function closingRemark(dc: DialogueContext, personality: PersonalityId, seed: string): ClosingRemark | null {
+  const all = candidateLines(dc, personality).filter((l) => !Object.keys(l.facts).some((k) => PRIVATE_FACT.test(k)) && !/\{\w+\}/.test(l.text));
+  const own = all.filter((l) => TEMPLATE_PERSONALITY.get(l.id) === personality);
+  const specific = all.filter((l) => l.topic !== 'generic');
+  const staged = dc.stage === 'possession' ? specific.filter((l) => l.topic === 'possession') : [];
+  const pool = staged.length > 0 ? staged : own.length > 0 ? own : specific.length > 0 ? specific : all;
+  const line = pickAvoiding(pool, (l) => l.id, [], seed);
+  return line ? { id: line.id, text: line.text, facts: line.facts } : null;
+}

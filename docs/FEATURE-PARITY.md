@@ -26,10 +26,10 @@ Baseline results (this tree, Node v22.23.4): `npm run typecheck` pass, `npx vite
 | 18 | Accessibility (focus trap, Escape, landmarks, no fast flashing) | `src/ui/{useFocusTrap,Notices,EscapeFx}.*` | UI tests | Imported |
 | 19 | Mini game | `src/ui/MiniGame.tsx` | UI tests | Imported |
 | 20 | Third-party license generation | `scripts/gen-licenses.mjs` | `src/licenses.test.ts` | Imported |
-| 21 | Release verification and smoke scripts | `scripts/{verify-release,smoke}.mjs` | Playwright, run by hand | Imported, needs Crew adaptation (see SOURCE-ATTRIBUTION.md) |
-| 22 | Talk to Your Goblin agent chat | n/a | n/a | New, later feature |
-| 23 | Crew-hosted Haunting Reports | n/a | n/a | New, later feature |
-| 24 | Privacy and consent safeguards for agent access | n/a | n/a | New, later feature |
+| 21 | Release verification and smoke scripts | `scripts/{verify-release,smoke}.mjs` | Playwright, run by hand | Imported; `verify-release` adapted with Crew release checks |
+| 22 | Talk to Your Goblin agent chat | `src/crew/TalkPanel.tsx` | `TalkPanel.test.tsx` | New in the Crew edition |
+| 23 | Crew-hosted Haunting Reports | `src/crew/ReportPanel.tsx` | `ReportPanel.test.tsx` | New in the Crew edition |
+| 24 | Privacy and consent safeguards for agent access | `src/crew/context.ts`, `TalkPanel.tsx`, `agents/debt-goblin.json` | `context.test.ts`, `crew-evidence.test.ts` | New in the Crew edition |
 | 25 | Crew packaging (`app.json`, agents, skills, UI bundle) | n/a | n/a | New, later feature |
 
 Row 1-21 file groups were mapped from the source tree layout and README feature list; per-test-file mapping uses the co-located `*.test.*` convention and was not audited test by test.

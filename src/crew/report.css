@@ -1,0 +1,105 @@
+/*
+ * Haunting Report: a page torn from the Grimoire. Builds on the original classes (.book, .page, .hero-money,
+ * .budget-track, .fact-tiles, .monitor, .cat-list, .entries, .slip, .stamp, .hypo-box, .cf-remark, .journal) and the
+ * tokens in src/ui/styles.css; this file only lays them out for the report and adds a few report-only details.
+ * Rules of the house kept: pixel font for headings and labels only, tabular money, no vh, no flashing, and every
+ * animation stops under .dgcrew-report--still (the app's Reduced motion or Calm setting) and prefers-reduced-motion.
+ * Every selector starts with .dgcrew-report; the Crew build adds .dgcrew-root in front.
+ */
+.dgcrew-report { container: dgcrew-report / inline-size; min-width: 0; }
+.dgcrew-report .dgcrew-report-actions { margin-top: var(--sp-3); }
+.dgcrew-report .dgcrew-report-note { min-height: 1.4em; margin: var(--sp-1) 0 0; }
+.dgcrew-report .dgcrew-report-hint { font-style: italic; }
+
+/* The tome: the Grimoire binding, a little warmer at higher horror. */
+.dgcrew-report .dgcrew-report-tome { margin-top: var(--sp-3); min-width: 0; }
+.dgcrew-report.dgcrew-report--horror-2 .dgcrew-report-tome,
+.dgcrew-report.dgcrew-report--horror-3 .dgcrew-report-tome { border-color: #5a2f44; box-shadow: var(--sh-2), inset 8px 0 18px rgba(0, 0, 0, 0.45), 0 0 22px rgba(226, 57, 79, 0.16); }
+.dgcrew-report .dgcrew-report-page { min-width: 0; animation: dgcrew-report-unfurl 420ms var(--ease-out) both; }
+@keyframes dgcrew-report-unfurl { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Masthead: the creature, who is reporting, for which period. */
+.dgcrew-report .dgcrew-report-mast { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: var(--sp-3) var(--sp-4); align-items: start; }
+.dgcrew-report .dgcrew-report-avatar { width: 112px; overflow: hidden; background: var(--c-lcd); border: 2px solid #4a2f54; border-radius: var(--r-sm); box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7); }
+.dgcrew-report .dgcrew-report-avatar .pet-canvas { height: auto; aspect-ratio: 4 / 3; cursor: default; }
+.dgcrew-report .dgcrew-report-masttext { min-width: 0; }
+.dgcrew-report .dgcrew-report-title { margin: 2px 0 0; font-family: var(--font-pixel); font-size: 20px; font-weight: 400; line-height: 1.25; letter-spacing: 0.04em; color: var(--c-lime); text-wrap: balance; overflow-wrap: anywhere; }
+.dgcrew-report .dgcrew-report-period { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--c-ink-dim); }
+.dgcrew-report .dgcrew-report-open { margin: var(--sp-2) 0 0; max-width: 56ch; }
+.dgcrew-report .dgcrew-report-seal { padding: 1px 10px; font-family: var(--font-pixel); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #ff97a6; border: 3px double rgba(255, 151, 166, 0.7); border-radius: 4px; transform: rotate(6deg); white-space: nowrap; }
+.dgcrew-report .dgcrew-report-seal.seal-ghost { color: var(--c-ghost); border-color: rgba(201, 247, 214, 0.6); }
+
+/* Sections, separated like ruled Grimoire pages. */
+.dgcrew-report .dgcrew-report-sec { min-width: 0; margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px dashed rgba(185, 163, 232, 0.28); }
+.dgcrew-report .dgcrew-report-sechead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-2); }
+.dgcrew-report .dgcrew-report-h { margin: 0 0 var(--sp-2); font-family: var(--font-pixel); font-size: 13px; font-weight: 400; line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-yellow); }
+.dgcrew-report .dgcrew-report-sechead .dgcrew-report-h, .dgcrew-report .dgcrew-report-sechead .tag { margin: 0; }
+.dgcrew-report .dgcrew-report-hero { margin: 0 0 var(--sp-3); }
+.dgcrew-report .dgcrew-report-facts { margin: 0; }
+.dgcrew-report .dgcrew-report-facts dt { color: var(--c-ink-dim); }
+.dgcrew-report .dgcrew-report-facts dd { margin: 2px 0 0; }
+.dgcrew-report .dgcrew-report-vitals { margin-top: var(--sp-5); }
+
+/* Most fed categories: the Status category bars with a rank number. */
+.dgcrew-report .dgcrew-report-cats .cat-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.dgcrew-report .dgcrew-report-rank { min-width: 1.4em; font-family: var(--font-pixel); font-size: 13px; color: #ff97a6; }
+.dgcrew-report .dgcrew-report-cats .over-tag { margin: 0; }
+
+/* Mutations: Grimoire entries, each with its evidence receipt. */
+.dgcrew-report .dgcrew-report-entries { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--sp-3); }
+.dgcrew-report .dgcrew-report-entry { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.dgcrew-report .dgcrew-report-slip { width: 100%; margin-top: 6px; transform: rotate(-0.6deg); }
+.dgcrew-report .dgcrew-report-entries > li:nth-child(even) .dgcrew-report-slip { transform: rotate(0.5deg); }
+.dgcrew-report .dgcrew-report-slip p { margin: 0; color: var(--ink); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.dgcrew-report .dgcrew-report-slip .dgcrew-report-slip-text { font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace; font-weight: 700; }
+.dgcrew-report .dgcrew-report-slip .dgcrew-report-slip-rule { font-size: var(--fs-xs); color: var(--ink-2); }
+.dgcrew-report .dgcrew-report-slip:not(.is-evidence) .stamp { color: #24470a; border-color: #24470a; background: rgba(36, 71, 10, 0.06); }
+
+/* Recovery: the case-file recovery tags and the Grimoire journal. */
+.dgcrew-report .dgcrew-report-recovery { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--c-ink); }
+.dgcrew-report .dgcrew-report-k { margin: var(--sp-3) 0 var(--sp-1); }
+.dgcrew-report .dgcrew-report-journal { color: var(--c-ink); }
+
+/* What-if: the Parallel Universe dashed box, on a striped what-if card so it never reads as actual money. */
+.dgcrew-report .dgcrew-report-whatif { padding: var(--sp-3); border: 2px dashed var(--c-yellow); border-radius: var(--r-md); background: repeating-linear-gradient(135deg, rgba(236, 217, 92, 0.05) 0 10px, transparent 10px 20px), #17121f; }
+.dgcrew-report .dgcrew-report-hypolabel { margin: 0 0 var(--sp-2); font-family: var(--font-pixel); font-size: 11px; line-height: 1.5; letter-spacing: 0.04em; color: var(--c-yellow); overflow-wrap: anywhere; }
+.dgcrew-report .dgcrew-report-scenarios { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.dgcrew-report .dgcrew-report-scenario { min-width: 0; }
+.dgcrew-report .dgcrew-report-scenario .hypo-box-k { margin-top: 0; overflow-wrap: anywhere; }
+.dgcrew-report .dgcrew-report-scenario .hypo-box { margin: 0; }
+.dgcrew-report .dgcrew-report-scenario.is-combined .hypo-box { border-style: dotted; background: rgba(236, 217, 92, 0.09); }
+.dgcrew-report .dgcrew-report-removed { margin: 4px 0 0; }
+
+/* The closing remark: the case-file remark, signed. */
+.dgcrew-report .dgcrew-report-close { margin: var(--sp-5) 0 0; }
+.dgcrew-report .dgcrew-report-remark { margin: 0; color: var(--c-ink); }
+.dgcrew-report .dgcrew-report-remark p { margin: 4px 0; }
+.dgcrew-report .dgcrew-report-signoff { color: var(--c-ghost); }
+.dgcrew-report .dgcrew-report-sign { margin-top: var(--sp-2); text-align: right; font-family: var(--font-pixel); font-size: 12px; letter-spacing: 0.06em; color: var(--c-lavender); }
+.dgcrew-report .dgcrew-report-quill { display: inline-block; width: 6px; height: 12px; margin-left: 6px; vertical-align: -2px; background: var(--c-lavender); animation: dgcrew-report-ink 2.4s ease-in-out infinite; }
+@keyframes dgcrew-report-ink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.dgcrew-report .dgcrew-report-foot { margin: var(--sp-4) 0 0; padding-top: var(--sp-2); font-size: var(--fs-xs); color: var(--c-ink-dim); border-top: 1px dashed rgba(185, 163, 232, 0.28); }
+
+/* The Markdown copy, folded away under the page. */
+.dgcrew-report .dgcrew-report-md { margin: var(--sp-4) 0 0; }
+.dgcrew-report .dgcrew-report-md > summary { cursor: pointer; min-height: 24px; font-weight: 650; color: var(--c-ink); }
+.dgcrew-report .dgcrew-report-md > summary:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+
+/* Narrow panels: one column, no decorative seal. */
+@container dgcrew-report (max-width: 460px) {
+  .dgcrew-report .dgcrew-report-mast { grid-template-columns: minmax(0, 1fr); }
+  .dgcrew-report .dgcrew-report-avatar { width: 128px; }
+  .dgcrew-report .dgcrew-report-seal { display: none; }
+  .dgcrew-report .dgcrew-report-title { font-size: 17px; }
+}
+@container dgcrew-report (max-width: 520px) {
+  .dgcrew-report .dgcrew-report-scenario .hypo-box { grid-template-columns: minmax(0, 1fr); }
+  .dgcrew-report .dgcrew-report-whatif { padding: var(--sp-2); }
+}
+
+/* Reduced motion and Calm: no unfurl, no ink pulse, a still monitor. */
+.dgcrew-report.dgcrew-report--still .dgcrew-report-page, .dgcrew-report.dgcrew-report--still .dgcrew-report-quill { animation: none; }
+.dgcrew-report.dgcrew-report--still .mon-strip svg, .dgcrew-report.dgcrew-report--still .mon-stab { animation: none !important; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dgcrew-report .dgcrew-report-page, .dgcrew-report .dgcrew-report-quill { animation: none; }
+}

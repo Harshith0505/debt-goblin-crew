@@ -1,18 +1,314 @@
-// Browser regression: cross-tab deletion safety, simultaneous edits, Parallel Universe layout at three viewports,
-// camera cleanup during a delayed hand-model download and after an injected detector failure (fake camera device, simulated: no real
-// camera or microphone), and Delete All confirmation plus simultaneous Delete All across two tabs using the browser's real Web Locks.
-// Usage: npm run build, then node scripts/verify-release.mjs [url]. Without a url it serves dist/ on a free port.
+// Release verification for the Debt Goblin Kiro Crew app. Two parts:
+//
+// 1. Crew release checks (static, no browser, no build): app.json against the Kiro Crew 0.14.1 manifest rules, the
+//    committed Crew bundle ui/dist/index.mjs (present, imports only the host import-map externals, nothing the
+//    dashboard CSP refuses), the icon, agent and skill paths, LICENSE, THIRD_PARTY_NOTICES.md and the shipped
+//    third-party licence texts. VERIFY_ONLY=crew runs only this part.
+// 2. Browser regression of the standalone web build (dist/): cross-tab deletion safety, simultaneous edits, Parallel
+//    Universe layout at three viewports, camera cleanup during a delayed hand-model download and after an injected
+//    detector failure (fake camera device, simulated: no real camera or microphone), Delete All confirmation plus
+//    simultaneous Delete All across two tabs using the browser's real Web Locks, and the Haunted Atlas.
+//
+// This script never builds. Part 2 needs an existing dist/ (npm run build:web); without it the run fails and says so.
+// Usage: node scripts/verify-release.mjs [url]. Without a url it serves dist/ on a free port with vite preview.
 // NOTE: the two-tab scenarios run steps in a fixed sequence (A, then B, then A). They check the write boundary and merge for
 // those orderings. They do NOT prove arbitrary concurrent interleavings; the paused-write race is covered deterministically in
 // src/storage/storage.test.ts with an injected shared KeyValueStore.
 // Both pages share one browser context, so they share localStorage like two tabs of one browser. Fictional data only.
-import { mkdirSync, mkdtempSync } from 'node:fs';
+//
+// CSP: the original run served every page with the Content-Security-Policy header from vercel.json and failed on any
+// violation. This repository does not deploy to Vercel (vercel.json, deploy/csp.txt and amplify.yml were not
+// imported) and the standalone index.html carries no CSP <meta>, so there is no standalone policy left to test
+// against and those browser checks were removed rather than run against an invented policy. The Crew page runs
+// inside the Kiro Crew dashboard, whose policy (dashboard/server.py _BASE_CSP) has no 'unsafe-eval'; part 1 checks
+// the Crew bundle against that statically.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:net';
-import { chromium } from 'playwright';
-import { preview } from 'vite';
-import { readVercelCsp } from './sync-csp.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { buildLicenses, OUT as LICENSES_FILE } from './gen-licenses.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const results = [];
+const failures = [];
+const check = (name, ok, detail = '') => {
+  results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
+  if (!ok) failures.push(name);
+};
+const skip = (name, why) => results.push(`SKIP ${name} (${why})`);
+const finish = () => {
+  console.log(results.join('\n'));
+  if (failures.length) {
+    console.error(`\nverify-release FAILED: ${failures.length} check(s)`);
+    process.exit(1);
+  }
+  console.log('\nverify-release passed.');
+};
+
+// ---------------------------------------------------------------------------------------------
+// Part 1: Crew release checks.
+// ---------------------------------------------------------------------------------------------
+
+/** The import-map externals the Kiro Crew host provides to app modules. Anything else must be bundled. */
+export const HOST_EXTERNALS = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@kirocrew/app-sdk', '@kirocrew/app-sdk/ui', 'lucide-react', '@tanstack/react-query'];
+
+/** Kiro Crew version this app targets. The manifest rules below are copied from that release's source. */
+const KIROCREW_VERSION = '0.14.1';
+
+/*
+ * Node reimplementation of the Kiro Crew 0.14.1 manifest rules this app's manifest exercises. Source, relative to
+ * src/kiro_crew in the 0.14.1 tree:
+ *   apps/manifest_names.py:23        KEBAB_RE ^[a-z0-9]+(?:-[a-z0-9]+)*$
+ *   apps/manifest_names.py:24        SEMVER_RE ^\d+\.\d+\.\d+([+-]|$)
+ *   apps/manifest_names.py:39-50     RESERVED_APP_NAMES, RESERVED_ROUTE_APP_NAMES, RESERVED_APP_PATH_SEGMENTS
+ *   apps/manifest_names.py:112       APP_NAME_MAX_LENGTH = 128
+ *   apps/manifest_names.py:131-175   app_name_error
+ *   constants.py:1695-1699           WINDOWS_DEVICE_STEMS (con, prn, aux, nul, com1-9, lpt1-9)
+ *   apps/manifest.py:606-627         name, version (semver), displayName, description required
+ *   apps/manifest.py:638-650         agents/skills/sops and ui.entry: path containment
+ *   apps/manifest_containment.py:28-58, 155-158  lexical refusal: rooted (POSIX, drive, UNC) or a '..' segment
+ *   apps/manifest.py:697-704         ui.pages[]: route and label required, entryPoint contained
+ *   apps/version.py:8, 13-30, 61-82  parse_version (leading numeric release, padded to 3) and check_min_version
+ *   apps/chat_launch.py:51-66, 108-161  parse_chat_launch: keys, keyPrefix, agents, folder, memoryModes. A malformed
+ *                                    declaration is not an error there, it silently declares nothing, so it is checked here.
+ *   validation_parts/input_bounds.py:233-242, 261-265  is_registered_agent_name
+ */
+const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+([+-]|$)/;
+const WINDOWS_DEVICE_STEMS = new Set(['con', 'prn', 'aux', 'nul', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`com${n}`, `lpt${n}`])]);
+const RESERVED_NAMES = new Set(['system', 'local-app', 'local-startup', 'library', 'registry', 'registries', 'blob', 'install', 'register', 'market', ...WINDOWS_DEVICE_STEMS]);
+const AGENT_NAME_RE = /^(?:[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}[a-zA-Z0-9]|[a-zA-Z0-9])$/;
+const TEMPLATE_NAME_RE = /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,61}[A-Za-z0-9]|[A-Za-z0-9])$/;
+const CORE_KEY_PREFIXES = ['chat-', 'cron-', 'workflow-', 'task-review-', 'member-'];
+const MEMORY_MODES = ['persistent', 'incognito', 'temporary'];
+
+export function appNameError(name) {
+  if (!name) return 'app name must not be empty';
+  if (!KEBAB_RE.test(name)) return `app name must be kebab-case: ${name}`;
+  if (name.length > 128) return `app name is ${name.length} characters long; the limit is 128`;
+  if (RESERVED_NAMES.has(name)) return `app name ${name} is reserved`;
+  return null;
+}
+
+/** manifest_containment.py _is_rooted_path / _has_dotdot_segment, both POSIX and Windows flavours. */
+export function pathRefusal(rel) {
+  if (!rel) return '';
+  const s = String(rel);
+  if (s.startsWith('/') || s.startsWith('\\') || /^[A-Za-z]:/.test(s)) return 'escapes the app directory';
+  if (s.split(/[\\/]/).includes('..')) return 'escapes the app directory';
+  return '';
+}
+
+/** version.py parse_version. */
+export function parseVersion(v) {
+  const m = /^\s*v?(\d+(?:\.\d+)*)/.exec(String(v));
+  if (!m) throw new Error(`unparseable version: ${v}`);
+  const parts = m[1].split('.').slice(0, 3).map(Number);
+  while (parts.length < 3) parts.push(0);
+  return parts;
+}
+const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/** chat_launch.py parse_chat_launch: why the declaration would declare nothing, or null when it is accepted. */
+export function chatLaunchError(v) {
+  if (v === undefined) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return 'chatLaunch must be an object';
+  const extra = Object.keys(v).filter((k) => !['keyPrefix', 'agents', 'folder', 'memoryModes'].includes(k));
+  if (extra.length) return `unknown chatLaunch keys: ${extra.join(', ')}`;
+  const p = v.keyPrefix;
+  if (typeof p !== 'string' || p.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*-$/.test(p)) return `keyPrefix must be kebab words ending in "-": ${p}`;
+  if (CORE_KEY_PREFIXES.some((c) => p.startsWith(c) || c.startsWith(p))) return `keyPrefix overlaps a core prefix: ${p}`;
+  const a = v.agents;
+  if (!Array.isArray(a) || a.length === 0 || a.length > 16 || !a.every((x) => typeof x === 'string' && (AGENT_NAME_RE.test(x) || TEMPLATE_NAME_RE.test(x)))) return 'agents must be 1 to 16 agent names';
+  if (v.folder !== undefined && v.folder !== null && (typeof v.folder !== 'string' || !v.folder.trim() || v.folder.trim().length > 80)) return 'folder must be a printable name of at most 80 characters';
+  const m = v.memoryModes;
+  if (m !== undefined && m !== null && (!Array.isArray(m) || m.length === 0 || !m.every((x) => MEMORY_MODES.includes(x)))) return `memoryModes must be a non-empty subset of ${MEMORY_MODES.join(', ')}`;
+  return null;
+}
+
+/** Validation errors for app.json, in the order manifest.py reports them (for the rules listed above). */
+export function manifestErrors(m) {
+  const e = [];
+  const nameErr = m.name ? appNameError(m.name) : 'missing required field: name';
+  if (nameErr) e.push(nameErr);
+  if (!m.version) e.push('missing required field: version');
+  else if (!SEMVER_RE.test(m.version)) e.push(`version must be semver (e.g. 1.0.0), got: ${m.version}`);
+  if (!m.displayName) e.push('missing required field: displayName');
+  if (!m.description) e.push('missing required field: description');
+  for (const list of ['agents', 'skills', 'sops']) for (const x of m[list] ?? []) if (pathRefusal(x)) e.push(`${list} path ${pathRefusal(x)}: ${x}`);
+  if (pathRefusal(m.ui?.entry)) e.push(`ui.entry ${pathRefusal(m.ui.entry)}: ${m.ui.entry}`);
+  for (const pg of m.ui?.pages ?? []) {
+    if (!pg.route) e.push('ui page missing required field: route');
+    if (!pg.label) e.push('ui page missing required field: label');
+    if (pathRefusal(pg.entryPoint)) e.push(`ui page entryPoint ${pathRefusal(pg.entryPoint)}: ${pg.entryPoint}`);
+  }
+  const cl = chatLaunchError(m.permissions?.chatLaunch);
+  if (cl) e.push(`permissions.chatLaunch would declare nothing: ${cl}`);
+  return e;
+}
+
+/** The module specifiers a bundled ESM file imports: static, re-export and literal dynamic. */
+export function bundleImports(code) {
+  const out = new Set();
+  for (const re of [/(?:^|[;}\s])import\s*(?:[\w$*{][^;"'`()]*?\bfrom\s*)?["']([^"'\s]+)["']/g, /(?:^|[;}\s])export\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}"'`]*\})\s*from\s*["']([^"'\s]+)["']/g, /\bimport\(\s*["'`]([^"'`$\s]+)["'`]\s*\)/g]) {
+    for (const x of code.matchAll(re)) out.add(x[1]);
+  }
+  return [...out].sort();
+}
+
+function crewReleaseChecks() {
+  const rel = (p) => join(ROOT, p);
+  const fileOk = (p) => existsSync(rel(p)) && statSync(rel(p)).isFile() && statSync(rel(p)).size > 0;
+  let m = null;
+  try {
+    m = JSON.parse(readFileSync(rel('app.json'), 'utf8'));
+  } catch (err) {
+    check('crew: app.json is valid JSON', false, String(err.message));
+    return;
+  }
+  check('crew: app.json is valid JSON', true);
+  const errs = manifestErrors(m);
+  check(`crew: app.json passes the Kiro Crew ${KIROCREW_VERSION} manifest rules (Node port, see comments)`, errs.length === 0, errs.join(' | '));
+  let minOk = false;
+  let minDetail = 'minKiroCrewVersion missing';
+  if (m.minKiroCrewVersion) {
+    try {
+      minOk = cmp(parseVersion(KIROCREW_VERSION), parseVersion(String(m.minKiroCrewVersion))) >= 0;
+      minDetail = `requires ${m.minKiroCrewVersion}, target ${KIROCREW_VERSION}`;
+    } catch (err) {
+      minDetail = err.message;
+    }
+  }
+  check(`crew: minKiroCrewVersion is set and installable on Kiro Crew ${KIROCREW_VERSION} (check_min_version)`, minOk, minDetail);
+  check('crew: app.json license matches package.json and LICENSE', (() => {
+    const pkg = JSON.parse(readFileSync(rel('package.json'), 'utf8'));
+    return m.license === pkg.license && fileOk('LICENSE') && readFileSync(rel('LICENSE'), 'utf8').includes(`${m.license} License`);
+  })(), `app.json ${m.license}`);
+
+  // Paths the host resolves: iconPath from the app root, ui.entry and page iconUrl from ui/ (apps/startup_modules.py:227).
+  const icon = m.iconPath && fileOk(m.iconPath) ? readFileSync(rel(m.iconPath)) : null;
+  check('crew: iconPath exists and is a PNG', !!icon && icon.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), m.iconPath);
+  const pageIcons = (m.ui?.pages ?? []).map((pg) => pg.iconUrl).filter(Boolean);
+  check('crew: every ui page iconUrl exists under ui/', pageIcons.every((x) => fileOk(join('ui', x))), pageIcons.join(', '));
+  const agentNames = [];
+  const agentsOk = (m.agents ?? []).length > 0 && m.agents.every((a) => {
+    if (!fileOk(a)) return false;
+    try {
+      const j = JSON.parse(readFileSync(rel(a), 'utf8'));
+      agentNames.push(j.name);
+      return typeof j.name === 'string' && AGENT_NAME_RE.test(j.name) && typeof j.prompt === 'string' && j.prompt.length > 0;
+    } catch {
+      return false;
+    }
+  });
+  check('crew: every agents path is a JSON agent spec with a name and a prompt', agentsOk, (m.agents ?? []).join(', '));
+  const launch = m.permissions?.chatLaunch?.agents ?? [];
+  check('crew: permissions.chatLaunch names only agents this app ships', launch.every((a) => agentNames.includes(a)), `launch ${launch.join(', ')}; shipped ${agentNames.join(', ')}`);
+  check('crew: every skills path is a directory with SKILL.md', (m.skills ?? []).length > 0 && m.skills.every((sk) => fileOk(join(sk, 'SKILL.md'))), (m.skills ?? []).join(', '));
+
+  // The committed bundle. It is read as it is on disk; this script never rebuilds it.
+  const entry = join('ui', m.ui?.entry ?? '');
+  const hasBundle = !!m.ui?.entry && fileOk(entry);
+  check('crew: ui.entry bundle exists (committed, not rebuilt here)', hasBundle, entry);
+  if (hasBundle) {
+    const code = readFileSync(rel(entry), 'utf8');
+    const imports = bundleImports(code);
+    const extra = imports.filter((x) => !HOST_EXTERNALS.includes(x));
+    const dynamic = (code.match(/\bimport\(\s*(?!["'`])/g) ?? []).length;
+    check('crew: the bundle imports only the host import-map externals', imports.length > 0 && extra.length === 0, `imports ${imports.join(', ')}${extra.length ? `; not provided by the host: ${extra.join(', ')}` : ''}${dynamic ? `; ${dynamic} non-literal dynamic import() not statically resolvable` : ''}`);
+    check('crew: the bundle has a default export (the page component)', /export\s*\{[^}]*\bas\s+default\b[^}]*\}|export\s+default\b/.test(code));
+    // Dashboard CSP (dashboard/server.py _BASE_CSP): script-src allows 'wasm-unsafe-eval' but never 'unsafe-eval'.
+    const evals = [...code.matchAll(/(?<![\w$.])eval\s*\(|\bnew\s+Function\s*\(/g)].length;
+    check("crew: the bundle needs no 'unsafe-eval' (no eval or new Function) under the dashboard CSP", evals === 0, `${evals} found`);
+    check('crew: the bundle is self-contained (no relative chunk or asset imports)', !imports.some((x) => x.startsWith('.') || x.startsWith('/')));
+    check('crew: the bundled Silkscreen font ships with its OFL text', !code.includes('Silkscreen') || fileOk('public/licenses/OFL-silkscreen.txt'));
+  }
+
+  check('crew: LICENSE exists', fileOk('LICENSE'));
+  check('crew: THIRD_PARTY_NOTICES.md exists', fileOk('THIRD_PARTY_NOTICES.md'));
+  let licOk = false;
+  try {
+    licOk = readFileSync(LICENSES_FILE, 'utf8') === buildLicenses();
+  } catch {
+    licOk = false;
+  }
+  check('crew: public/licenses/THIRD-PARTY-LICENSES.txt matches the production dependency closure (node scripts/gen-licenses.mjs)', licOk);
+
+  pythonManifestCheck(m);
+}
+
+/** A Python 3.12+ interpreter for uv: KIROCREW_PYTHON, else the newest pyenv 3.12+ install, else uv's own search. */
+function findPython312() {
+  if (process.env.KIROCREW_PYTHON) return process.env.KIROCREW_PYTHON;
+  const v = spawnSync('pyenv', ['versions', '--bare'], { encoding: 'utf8' });
+  const best = (v.stdout ?? '')
+    .split('\n')
+    .map((x) => x.trim())
+    .filter((x) => /^3\.(1[2-9]|[2-9]\d)\.\d+$/.test(x))
+    .sort((a, b) => cmp(parseVersion(b), parseVersion(a)))[0];
+  const prefix = best ? spawnSync('pyenv', ['prefix', best], { encoding: 'utf8' }).stdout?.trim() : '';
+  return prefix && existsSync(join(prefix, 'bin/python3')) ? join(prefix, 'bin/python3') : '>=3.12';
+}
+
+/**
+ * Cross-check with the real 0.14.1 validator when its source is available (KIROCREW_SRC, default
+ * ../KiroCrew-v0.14.1). It needs Python 3.12 or newer (pyproject.toml requires-python) plus aiohttp and PyYAML, so it
+ * runs through `uv run --python 3.12 --with ...`, which uses an isolated cached environment and installs nothing
+ * globally. When the source, uv or the packages are not available it is reported as SKIP, never as PASS.
+ */
+function pythonManifestCheck() {
+  const name = `crew: app.json passes AppManifest.validate() and check_min_version() from Kiro Crew ${KIROCREW_VERSION} (Python)`;
+  const src = resolve(process.env.KIROCREW_SRC ?? join(ROOT, '..', 'KiroCrew-v0.14.1'));
+  if (!existsSync(join(src, 'src/kiro_crew/apps/manifest.py'))) return skip(name, `no Kiro Crew source at ${src}; set KIROCREW_SRC`);
+  const py = [
+    'import json, sys',
+    'from pathlib import Path',
+    'import kiro_crew',
+    'from kiro_crew.apps.manifest import AppManifest',
+    'from kiro_crew.apps.version import check_min_version',
+    'from kiro_crew.apps.chat_launch import parse_chat_launch',
+    'root = Path(sys.argv[1])',
+    'data = json.loads((root / "app.json").read_text())',
+    'm = AppManifest.from_dict(data)',
+    'errors = list(m.validate(root))',
+    'v = check_min_version(data.get("minKiroCrewVersion", ""))',
+    'if v: errors.append(v)',
+    'if "chatLaunch" in data.get("permissions", {}) and parse_chat_launch(data["permissions"]["chatLaunch"]) is None: errors.append("chatLaunch declares nothing")',
+    'print(json.dumps({"version": kiro_crew.__version__, "errors": errors}))',
+  ].join('\n');
+  const r = spawnSync('uv', ['run', '--no-project', '--quiet', '--python', findPython312(), '--with', 'aiohttp', '--with', 'pyyaml', '--with', 'croniter', 'python', '-c', py, ROOT], {
+    encoding: 'utf8',
+    timeout: 180000,
+    env: { ...process.env, PYTHONPATH: join(src, 'src'), PYTHONDONTWRITEBYTECODE: '1', UV_PYTHON_DOWNLOADS: 'never' },
+  });
+  if (r.error || r.status !== 0) return skip(name, `the validator could not run: ${(r.error?.message ?? r.stderr ?? '').trim().split('\n').slice(-1)[0]}`);
+  let out;
+  try {
+    out = JSON.parse(r.stdout.trim().split('\n').slice(-1)[0]);
+  } catch {
+    return skip(name, 'unreadable validator output');
+  }
+  check(name, out.version === KIROCREW_VERSION && out.errors.length === 0, `kiro_crew ${out.version}; ${out.errors.length ? out.errors.join(' | ') : 'no errors'}`);
+}
+
+const only = process.env.VERIFY_ONLY;
+crewReleaseChecks();
+if (only === 'crew') {
+  finish();
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Part 2: browser regression of the standalone build in dist/.
+// ---------------------------------------------------------------------------------------------
+if (!process.argv[2] && !existsSync(join(ROOT, 'dist/index.html'))) {
+  check('standalone: dist/ exists (this script never builds; run npm run build:web first, or VERIFY_ONLY=crew)', false);
+  finish();
+}
+const { chromium } = await import('playwright');
+const { preview } = await import('vite');
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -28,35 +324,7 @@ const port = await freePort();
 const server = process.argv[2] ? null : await preview({ preview: { port, strictPort: true, host: '127.0.0.1' } });
 const url = process.argv[2] ?? `http://127.0.0.1:${port}/`;
 const KEY = 'debt-goblin:v1';
-const results = [];
-const failures = [];
 
-// Every browser context in this run serves the app document with the deployed CSP from vercel.json, and every CSP violation is
-// recorded. One check at the end fails if any scenario (CSV import, camera, speech fallbacks, Atlas) caused one.
-const cspViolations = [];
-const origLaunch = chromium.launch.bind(chromium);
-chromium.launch = async (...args) => {
-  const b = await origLaunch(...args);
-  const makeContext = b.newContext.bind(b);
-  b.newContext = async (opts) => {
-    const ctx = await makeContext(opts);
-    const origin = new URL(url).origin;
-    const csp = readVercelCsp();
-    await ctx.exposeBinding('__cspReport', (_src, msg) => cspViolations.push(msg));
-    await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__cspReport(`${e.violatedDirective} ${e.blockedURI}`)));
-    await ctx.route(`${origin}/`, async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp } });
-    });
-    return ctx;
-  };
-  return b;
-};
-
-const check = (name, ok, detail = '') => {
-  results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
-  if (!ok) failures.push(name);
-};
 
 const appears = (locator, timeout = 5000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const storageKeys = (page) => page.evaluate(() => Object.keys(localStorage).sort());
@@ -264,9 +532,27 @@ const structureOf = (page) =>
     const skips = levels.flatMap((l, i) => (l > (i ? levels[i - 1] : 0) + 1 ? [`h${i ? levels[i - 1] : 0}->h${l}`] : []));
     return { mains: document.querySelectorAll('main, [role="main"]').length, first: levels[0], skips };
   });
+/**
+ * A possessed demo can open with an event lunge: escape-attempt and fake-system-error fire on their own timers. That
+ * lunge takes focus and starts the 90 s in-memory lunge cooldown, so a scenario that then presses Tab or feeds the pet
+ * would be testing a random event instead of its own trigger. This was found reproducing the same 8 failures on the
+ * untouched original release. Dismiss any such lunge and move the page clock past the cooldown WITHOUT firing timers
+ * (setSystemTime). Every assertion that follows is unchanged. Needs page.clock.install() before the first goto.
+ */
+async function clearEventLunge(page) {
+  await page.waitForTimeout(700);
+  if (await page.locator('.lunge').count()) {
+    await page.keyboard.press('Escape');
+    await page.locator('.lunge').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  }
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(now + 91_000);
+}
+
 async function landmarkScenario() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
+  await page.clock.install();
   watch(page, 'landmarks');
   const bad = [];
   const screens = [];
@@ -310,6 +596,11 @@ async function landmarkScenario() {
   });
   await page.reload();
   await page.getByText('Ledger status').waitFor();
+  await clearEventLunge(page);
+  // Dismissing the lunge returns focus into the page; a click on the empty top-left corner puts the sequential focus
+  // start back at the top of the document, where a fresh load leaves it.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.mouse.click(2, 2);
   await page.keyboard.press('Tab');
   const focused = await page.evaluate(() => {
     const a = document.activeElement;
@@ -958,9 +1249,11 @@ async function lungeAndVoiceScenarios() {
     }, [KEY, patch]);
     await page.reload();
     await page.getByText('Ledger status').waitFor();
+    await clearEventLunge(page);
   };
   for (const [w, h] of [[1280, 800], [360, 800]]) {
     const { ctx, page } = await newPage(w, h);
+    await page.clock.install();
     watch(page, `lunge ${w}`);
     await quickDemo(page);
     await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full' });
@@ -992,17 +1285,20 @@ async function lungeAndVoiceScenarios() {
   }
   for (const [name, patch, cls] of [['horror 0', { horror: 0 }, null], ['horror 1', { horror: 1 }, 'lunge-full'], ['reduced motion setting', { reducedMotion: true }, 'lunge-still'], ['calm effects', { effects: 'calm' }, 'lunge-still']]) {
     const { ctx, page } = await newPage();
+    await page.clock.install();
     watch(page, `lunge ${name}`);
     await quickDemo(page);
     await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full', ...patch });
     await addExpense(page, 'Fictional Lunge Latte', '12.00');
     await page.waitForTimeout(500);
-    const got = (await page.locator('.lunge').count()) ? await page.locator('.lunge').getAttribute('class') : null;
+    // One snapshot of the class and the animation, so a lunge that closes between two reads cannot crash the run.
+    const { got, anim } = await page.evaluate(() => {
+      const l = document.querySelector('.lunge');
+      const b = document.querySelector('.lunge-body');
+      return { got: l ? l.getAttribute('class') : null, anim: b ? getComputedStyle(b).animationName : null };
+    });
     check(`lunge setting (${name}): ${cls ?? 'no lunge'}`, cls ? !!got && got.includes(cls) : got === null, String(got));
-    if (cls === 'lunge-still') {
-      const anim = await page.evaluate(() => getComputedStyle(document.querySelector('.lunge-body')).animationName);
-      check(`lunge setting (${name}): nothing animates`, anim === 'none', anim);
-    }
+    if (cls === 'lunge-still') check(`lunge setting (${name}): nothing animates`, anim === 'none', String(anim));
     await ctx.close();
   }
   // Mocked speechSynthesis: the engine never ends an utterance, throws, or does not exist.
@@ -1096,25 +1392,14 @@ async function lungeAndVoiceScenarios() {
 
 // ---------------------------------------------------------------------------------------------
 // The Haunted Atlas and Goblin Wrapped. WebGL here is Chromium's software renderer (SwiftShader) in headless mode:
-// real GPUs and phones are NOT exercised. The deployed CSP, read from the Content-Security-Policy header in vercel.json, is applied to the page so a CSP
-// violation by globe.gl or three.js would show up as a failure.
+// real GPUs and phones are NOT exercised. (The vercel.json CSP that used to be applied here is gone, see the header.)
 // ---------------------------------------------------------------------------------------------
-const CSP = readVercelCsp();
-if (!CSP) throw new Error('vercel.json has no Content-Security-Policy header');
 const centsOf = (s) => Math.round(Number(String(s).replace(/[$,\s]/g, '')) * 100);
 
-/** A page with the production CSP, a record of every request to another origin, CSP violations and console errors. */
+/** A page with a record of every request to another origin and console errors. */
 async function atlasPage(b, w, h, { reduced = false, horror = null, touch = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const origin = new URL(url).origin;
-  await ctx.route(`${origin}/`, async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': CSP } });
-  });
-  await ctx.addInitScript(() => {
-    window.__csp = [];
-    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
-  });
   const page = await ctx.newPage();
   const foreign = [];
   const errors = [];
@@ -1134,7 +1419,7 @@ async function atlasPage(b, w, h, { reduced = false, horror = null, touch = fals
     await page.reload();
     await page.getByText('Ledger status').waitFor();
   }
-  return { ctx, page, foreign, errors, csp: () => page.evaluate(() => window.__csp) };
+  return { ctx, page, foreign, errors };
 }
 
 const openAtlas = async (page) => {
@@ -1155,9 +1440,9 @@ async function detailAndReceipts(page) {
 }
 
 async function atlasScenarios() {
-  // 1. WebGL globe at 1440x900 (software rendered), with the deployed CSP.
+  // 1. WebGL globe at 1440x900 (software rendered).
   {
-    const { ctx, page, foreign, errors, csp } = await atlasPage(browser, 1440, 900);
+    const { ctx, page, foreign, errors } = await atlasPage(browser, 1440, 900);
     const before = foreign.length;
     await openAtlas(page);
     const gl = await appears(page.locator('.atlas-stage .globe-gl canvas'), 20000);
@@ -1232,7 +1517,7 @@ async function atlasScenarios() {
     check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles[0] === 'Card 2 of 7: The total' && titles.at(-1) === 'Card 7 of 7: The summary' && backTo === 'Card 6 of 7: The verdict' && big > 0 && big === bigCents, `${titles.join(' > ')} | back: ${backTo} | hero ${big}/${bigCents}`);
     // No request to any other origin while opening the Atlas, rotating, selecting and opening Wrapped.
     check('atlas privacy: opening the Atlas, rotating, selecting hotspots and opening Wrapped made zero requests to other origins', foreign.length - before === 0 && foreign.length === 0, foreign.slice(0, 5).join(', '));
-    check('atlas: no Content-Security-Policy violation with the deployed CSP (globe.gl, three.js, bundled data)', (await csp()).length === 0, (await csp()).join(' | '));
+    // Removed: 'atlas: no Content-Security-Policy violation with the deployed CSP'. No CSP is deployed for this build.
     // Leave and reopen the Atlas: one globe canvas each time, no console errors.
     const counts = [];
     for (let i = 0; i < 3; i++) {
@@ -1360,10 +1645,12 @@ async function atlasScenarios() {
 }
 
 // VERIFY_ONLY=atlas runs just the Atlas scenarios (for iterating on them). The release run uses everything.
-const only = process.env.VERIFY_ONLY;
 try {
   if (only !== 'atlas') await runAll();
   await atlasScenarios();
+} catch (err) {
+  // A scenario that throws is a failure, reported with the checks that ran before it.
+  check('browser scenarios ran to completion', false, String(err?.message ?? err).split('\n')[0]);
 } finally {
   await browser.close();
   await server?.close();
@@ -1392,11 +1679,6 @@ async function runAll() {
   await lungeAndVoiceScenarios();
 }
 
-check('no CSP violations in any scenario under the deployed vercel.json CSP', cspViolations.length === 0, cspViolations.slice(0, 5).join(' | '));
+// Removed: 'no CSP violations in any scenario under the deployed vercel.json CSP'. See the header.
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
-console.log(results.join('\n'));
-if (failures.length) {
-  console.error(`\nverify-release FAILED: ${failures.length} check(s)`);
-  process.exit(1);
-}
-console.log('\nverify-release passed.');
+finish();

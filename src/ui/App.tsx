@@ -900,7 +900,7 @@ export function App({ store: injected, storageKey = 'debt-goblin:v1', extraViews
                 <AtlasView state={game} d={d} onNav={(v) => (v === 'csv' ? (go('ledger'), setCsvOpen(true)) : go(v as View))} />
               </Suspense>
             )}
-            {extraViews.map((x) => (view === x.id ? <div key={x.id}>{x.render({ state: game, d, today })}</div> : null))}
+            {extraViews.map((x) => (view === x.id ? <div key={x.id} className={`xview xview-${x.id}`}>{x.render({ state: game, d, today })}</div> : null))}
             {view === 'settings' && (
               <SettingsView
                 state={game}

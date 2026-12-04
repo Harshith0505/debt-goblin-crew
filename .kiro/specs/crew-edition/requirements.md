@@ -16,22 +16,22 @@ Debt Goblin, Kiro Crew Edition packages the original Debt Goblin web app (source
 1. THE app SHALL show the exact message, including the context, before anything is shared.
 2. NO agent call SHALL occur before the user gives explicit consent for that exact message; changed content SHALL withdraw consent.
 3. THE context SHALL hold aggregated numbers only: no merchants, descriptions, locations, individual transactions or creature name.
-4. THE panel SHALL disclose model-provider processing and that deleting the ledger does not delete chat history.
+4. THE panel SHALL disclose model-provider processing, that the full shared context stays in Kiro Crew's native History, and that deleting the ledger does not delete Kiro Crew or provider history.
 5. WHEN the agent or host is unavailable, THE panel SHALL show a clear message and the rest of the app SHALL keep working.
-6. THE panel SHALL show a compact human-readable summary by default, never raw JSON as the primary view, and SHALL keep the exact outgoing message in an expandable Advanced section.
-7. WHEN the SDK provides `createChat` and `ChatEmbed`, THE app SHALL start the conversation in-page with the app's own agent `debt-goblin` and show chat bubbles, suggested questions, a message input and a loading state. Otherwise it SHALL fall back to a labelled `openChat` draft.
-8. Follow-up questions SHALL use the same conversation slot. WHEN the outgoing context changes after sharing, THE app SHALL show a stale banner, disable its suggested questions and require fresh consent before sharing an updated summary. The embedded composer cannot be blocked (no such prop in v0.14.1), so typed follow-ups use the older summary. This is disclosed in the UI.
+6. THE first question SHALL open a consent dialog showing the question, a human-readable summary, section checkboxes, the disclosures and the exact outgoing message in a collapsed section. Only "Agree & send" SHALL send, and it SHALL send the text shown at that moment.
+7. WHEN the SDK provides `createChat` and `ChatEmbed`, THE app SHALL start the conversation in-page with the app's own agent `debt-goblin` in `temporary` memory mode and show chat bubbles, contextual suggested questions, a message input and a running state. Otherwise it SHALL fall back to a labelled `openChat` draft.
+8. Follow-up questions SHALL use the same conversation slot and SHALL send only the question. WHEN the outgoing context changes after sharing, THE app SHALL refuse every send (chips and typed sends through `onSend`) until the user consents to an update. WHILE a turn the app started is running, THE app SHALL not start another. A New conversation action SHALL forget the slot.
 9. THE agent SHALL explain only verified calculated values and SHALL distinguish actual spending from hypothetical savings. No responses are simulated by the app.
-10. THE agent SHALL be configured with only `@kirocrew-core`, no `allowedTools` or `autoApprove`, and no API to the ledger, and SHALL be instructed to be read-only. Host tool enforcement is NOT VERIFIED, because the contents of `@kirocrew-core` were never inspected.
+10. THE agent SHALL have no tools (`tools: []`, `excludedTools: ["*"]`, `includeMcpJson: false`), no `allowedTools` or `autoApprove`, and no API to the ledger, and SHALL be instructed to be read-only. Runtime acceptance of `excludedTools` by the host is NOT VERIFIED.
 
 ## R4 Prompt-injection resistance
 Imported transaction descriptions SHALL never enter the context. Free text that does (custom category names, engine sentences) SHALL be sanitised. The agent prompt and skill SHALL state that the context is data.
 
 ## R5 Haunting Reports
-THE app SHALL generate a Markdown report on the device from engine outputs only, deterministic for a given ledger, in the selected personality, with calculated and hypothetical values labelled separately, with copy and download.
+THE app SHALL generate a report on the device from engine outputs only, shown as a Grimoire page built from the original components and exportable as Markdown, deterministic for a given ledger, in the selected personality, with calculated and hypothetical values labelled separately, with copy and download.
 
 ## R6 Data control
 THE user SHALL be able to export and delete all Crew-edition data. Deletion SHALL remove every key under the `dgcrew:v1` prefix and nothing else.
 
 ## R7 Honest evidence
-Hooks, agents, integrations and tests SHALL not be described as executed unless a recorded command shows it. Runtime behaviour inside Kiro Crew is NOT VERIFIED until run on a machine with Crew.
+Hooks, agents, integrations and tests SHALL not be described as executed unless a recorded command shows it. Automated or simulated results SHALL be kept apart from real-host results. Runtime behaviour inside Kiro Crew is NOT VERIFIED until run on a machine with Crew; the previous version was user-reported working on 0.14.1.
