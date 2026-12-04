@@ -1616,6 +1616,9 @@ async function atlasScenarios() {
         await page.getByRole('button', { name: 'Lite map' }).click();
         await page.locator('.atlas-stage canvas.globe-lite').waitFor({ timeout: 10000 });
       }
+      // The reveal card scales up from 0.92 while it animates in, which shrinks the 28 px close button's rect for ~1.3 s
+      // (it re-runs when the map mode changes). Measure the settled size; the minimum is unchanged.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => (a.effect?.target?.closest?.('.atlas-reveal') ? a.finished.catch(() => {}) : null))));
       const r = await page.evaluate(() => {
         const out = { bad: [], small: [], overlap: [], n: 0, reveal: null };
         const legend = document.querySelector('.atlas-legend').getBoundingClientRect();

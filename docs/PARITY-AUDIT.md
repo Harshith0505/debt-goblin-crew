@@ -1,14 +1,16 @@
 # Parity audit: Debt Goblin website vs. the Kiro Crew 0.14.1 edition
 
+**Independent Git parity check (Codex), December 3, 2026, commit `fc2be62`:** finance, pet, mutations, dialogue, events, ritual, Parallel Universe, rendering, interaction and storage files are byte-identical to the pinned website source. Atlas implementation is identical; its data README differs. Shared UI differs only in `App.tsx` and `ErrorBoundary.tsx`. Crew adds its host adapter, chat, report and separate storage namespace. Browser results are in [TEST-RESULTS.md](TEST-RESULTS.md).
+
 Original: `Harshith0505/kiroween` at commit `3ca0730` (live at https://kiroween-lime.vercel.app/).
-Crew edition: this repository, branch `feat/final-polish`.
+Crew edition: this repository (`main`). The audit was written on the branch `feat/final-polish`, before the iMessage-style chat of PR #5. That change touches only Crew-only tabs, not the ten built-in tabs compared here.
 
 ## What the evidence is
 
 The rows below rest on four kinds of evidence. None of them is a native Kiro Crew run.
 
 1. **Shared code.** `diff -rq kiroween-src/src src` shows that everything outside `src/crew/` is byte-identical to the original. The exceptions are `src/ui/App.tsx` (`storageKey` and `extraViews` props, two extra tabs) and `src/ui/ErrorBoundary.tsx` (`storageKey` prop). The original's `deploy.test.ts` and `atlas/data/README.md` are not copied. Any behaviour implemented only in shared code therefore runs the same code in both editions.
-2. **Host source.** KiroCrew v0.14.1, read-only, at `/projects/sandbox/KiroCrew-v0.14.1`:
+2. **Host source.** Read-only, from the KiroCrew repository at tag v0.14.1 (https://github.com/kirodotdev/KiroCrew, commit 1a3278d9045a19f6122caecc93103fae1cb0d5ec):
    - `website/src/index.css`, `website/src/styles/*.css` and `website/src/tailwind-theme.css`;
    - `website/src/components/AppHost.tsx`;
    - `src/kiro_crew/dashboard/server.py` (`_BASE_CSP`) and `src/kiro_crew/dashboard/server_response_headers.py` (`_PERMISSIONS_POLICY`);
