@@ -1,12 +1,12 @@
 # Submission compliance check
 
-Checked in the final documentation pass against `main` at `fc2be62` plus the documentation branch. Statuses: **PASS** (verified now), **FAIL**, **NOT VERIFIED** (could not be checked here). This is a repository check, not a statement about prize eligibility.
+Checked in the final freeze pass against `release/final-freeze` (source commit `07ec5de`, followed by documentation commits). Statuses: **PASS** (verified now), **FAIL**, **NOT VERIFIED** (could not be checked here). This is a repository check, not a statement about prize eligibility.
 
 ## Crew Edition (`Harshith0505/debt-goblin-crew`)
 
 | Requirement | Status | Evidence |
 | --- | --- | --- |
-| Public GitHub visibility | PASS | `gh api repos/Harshith0505/debt-goblin-crew`: `private: false` |
+| Public GitHub visibility | PASS | `gh api repos/Harshith0505/debt-goblin-crew` rerun in this pass: `private: false` |
 | MIT license recognised by GitHub | PASS | Same call: license `MIT`. `LICENSE` is the standard MIT text |
 | Complete source and assets | PASS | `src/`, `public/`, `assets/icon.png`, `scripts/`, `agents/`, `skills/`, `ui/dist/index.mjs` are tracked |
 | Dependency lockfile | PASS | `package-lock.json` tracked |
@@ -26,11 +26,14 @@ Checked in the final documentation pass against `main` at `fc2be62` plus the doc
 | Stable-version requirement | PASS | `minKiroCrewVersion` is `0.14.1` in `app.json`, accepted by the 0.14.1 validator |
 | Installation and update documentation | PASS | README, `docs/MAC-VERIFICATION.md`; update command taken from `git_install.py` in the 0.14.1 source |
 | Crew-specific write-up | PASS | `docs/KIROWEEN-CREW-SUBMISSION.md` |
-| README links and relative images | PASS | A one-time manual script run during the documentation pass (not committed, so not reproducible from this repo) checked relative links and `src` images in README and `docs/**/*.md`: 0 broken. External links were not crawled. The live site returned HTTP 200 |
+| README links and relative images | PASS | A throwaway script in this pass checked relative links, anchors and images in `README.md`, `docs/**/*.md` and `.kiro/**/*.md` (65 files, 79 references): 0 broken. The script is not committed. External links were not crawled |
 | Install, enable and agent replies on a real host | USER-REPORTED | On Kiro Crew 0.14.1 on a Mac, per the owner. Not independently verified |
 | PR #5 chat layout on a real host | NOT VERIFIED | Owner has not re-tested yet |
 | Native Kiro Crew screenshots | NOT VERIFIED | None exist. See `docs/SCREENSHOT-CHECKLIST.md` |
-| Independent audit | PENDING | Table in `docs/TEST-RESULTS.md` is empty |
+| Independent audit | DONE (historical) | Codex, December 3, 2026, commit `fc2be62`, before remediation. Table in `docs/TEST-RESULTS.md`. The final commit has not been audited independently |
+| Case-insensitive filename collision (`Wrapped.tsx` and `wrapped.ts`) | FIXED, NOT VERIFIED ON A MAC | Module renamed to `wrappedCalculations.ts`. `git ls-files | tr A-Z a-z | sort | uniq -d` is empty and a tracked-tree copy builds on Linux. No real case-insensitive APFS run |
+| Final commit automated checks | PASS (Linux) | 582 tests, `verify:release` 261 PASS 0 FAIL, `browser-checks` 42 PASS, `smoke` PASS, `chat-layout-checks` 185 of 185 |
+| Wrapped first card at 1280x800 | KNOWN LIMITATION | Still clipped by 35px standalone and 78px in the Crew simulation. Fits at 1440x900 |
 | Bonus-prize eligibility ("newly created during the submission period") | NOT VERIFIED | For the organisers to judge; the app extends earlier work by the same author, disclosed |
 
 ## Original website (`Harshith0505/kiroween`), read-only reference
@@ -52,5 +55,5 @@ Checked through the GitHub API and a local read-only clone. Nothing there was ch
 
 1. Capture native Crew screenshots (`docs/SCREENSHOT-CHECKLIST.md`) and re-test PR #5 on the Mac.
 2. Decide whether to cite the original's 410 tests or a newer count; the 471 figure is unconfirmed.
-3. Add the independent audit results to `docs/TEST-RESULTS.md` when available.
+3. Run the case-sensitivity and build commands from `docs/MAC-VERIFICATION.md` on a default Mac checkout of the final commit.
 4. Confirm GitHub shows the MIT badge in the repository sidebar after merge (the API reports it).

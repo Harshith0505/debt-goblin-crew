@@ -7,7 +7,41 @@ Two kinds of evidence, kept apart:
 
 Source of the original: `Harshith0505/kiroween` at `3ca073069bd63a24878d1d59c46112f609180be4`. Environment: Node v22.23.4, Playwright Chromium (headless), uv 0.13.5 with Python 3.12 for the Kiro Crew 0.14.1 validator.
 
-## Documentation pass (rerun)
+## Final commit (`release/final-freeze`, source `07ec5de`)
+
+Run in this pass on Linux (case-sensitive filesystem), Node v22.23.4, Playwright Chromium headless. Logs: not committed. The commits after `07ec5de` change documentation only. Real macOS and case-insensitive APFS were not available, so no check below proves the case-collision fix on a Mac.
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | PASS |
+| `npx vitest run` | PASS: 62 files, 582 tests (engine-parity SHA-256 test in `src/crew/crew-evidence.test.ts`: 11 of 11 PASS) |
+| `npm run build` | PASS; `ui/dist/index.mjs` 4,082.97 kB, 998.46 kB gzipped; rebuilt bundle identical to the committed one (`git status` clean) |
+| `npm run verify:release` | PASS: 261 PASS, 0 FAIL, 0 SKIP, exit 0. Thresholds unchanged |
+| `npm run browser-checks` | PASS: 42 PASS, 0 FAIL (style-diff 10 views at two pane sizes, 0 differences) |
+| `npm run smoke` | PASS |
+| `npm run chat-layout-checks -- --harness=<dgc-harness-dist>` | PASS: 185 of 185 (real 0.14.1 `ChatEmbed`, mock gateway, synthetic fixtures) |
+
+Notes and limits:
+
+- The first `chat-layout-checks` run was stopped by a 120 second cap at 159 of 161 checks, and the two FAIL lines were the closed browser from that kill, not layout failures. A rerun without the cap finished in about 142 seconds with 185 of 185. No other check was repeated to get a pass.
+- `git diff -M fc2be62 -- src/finance src/mutation src/parallel src/pet src/atlas/wrappedCalculations.ts` shows only the rename `src/atlas/wrapped.ts` to `src/atlas/wrappedCalculations.ts` (100% similarity); the test file `wrapped.test.ts` was renamed with a one line import edit.
+- `git ls-files | tr A-Z a-z | sort | uniq -d` is empty. A copy of the tracked tree in a scratch directory passed `tsc --noEmit`, `tsc --noEmit --forceConsistentCasingInFileNames` and `vite build`. All on a case-sensitive filesystem.
+- Fixes in this pass: console `.topbar` margin-bottom 10px to 4px (the last button row was 4px below the pane at 1280x800 in the Crew simulation only, 852 against 848); Atlas close control measured 27.4 to 27.9 px during the 1.9 second reveal animation and 28x28 at rest, so `verify:release` now waits for the reveal to finish (the cause rests on sampled measurements, since the original check was not seen failing in reruns, and the Codex diff does not name the failing check); Wrapped `.wrapped-card` min-height 520px to 440px, which removes the first-card clipping at 1440x900 (was 17px standalone, 66px in the Crew simulation).
+- Known limitation: at 1280x800 the first Wrapped card is still clipped (35px standalone, 78px in the Crew simulation).
+- The source changes are also exported as a patch for the original website tree at `3ca0730` (`git apply --check` and apply passed on a scratch export; `tsc --noEmit` passed there). The original repository was not modified.
+- Not run: any native Kiro Crew check, any signed-in AI conversation, any case-insensitive filesystem check.
+
+Mac commands for the final commit, on a default (case-insensitive) checkout:
+
+```bash
+git ls-files | tr A-Z a-z | sort | uniq -d   # expect no output
+npm ci
+npx tsc --noEmit
+npm run build
+npx vitest run
+```
+
+## Documentation pass (rerun), historical
 
 In the final documentation pass (docs-only branch `docs/final-presentation`, source identical to `main` at `fc2be62`), these two commands were rerun on Node v22.23.4:
 

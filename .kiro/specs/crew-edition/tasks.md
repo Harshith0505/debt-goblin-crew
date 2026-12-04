@@ -32,4 +32,14 @@ Historical record from PR #6, run before remediation. Separate from the tasks ab
 - [x] Clean Node 22 build and 582 tests on case-sensitive APFS; rebuilt ESM matches the committed bundle.
 - [x] Tagged upstream ChatEmbed harness built; see [independent results](../../../docs/TEST-RESULTS.md) for outcome and simulation scope.
 - [ ] Complete native model reply, follow-up, permission and transcript checks on a signed-in Mac.
-- [ ] Fix the shared case-colliding filename separately if default macOS build support is required.
+- [x] Fix the shared case-colliding filename: `src/atlas/wrapped.ts` and its test renamed to `wrappedCalculations.ts` (commit `b8d70eb`). Verified on Linux only; case-insensitive APFS NOT VERIFIED (commands in `docs/MAC-VERIFICATION.md`).
+
+## Final freeze remediation (release/final-freeze)
+
+- [x] Rename the Wrapped calculation module to `wrappedCalculations.ts`; engine, mutation, parallel and pet files unchanged (`git diff -M fc2be62` shows only the rename).
+- [x] Console button row 4px below the viewport in the Crew simulation at 1280x800: `.topbar` margin-bottom 10px to 4px.
+- [x] Atlas close control measured 27.4 to 27.9 px during the 1.9s reveal scale animation (real size 28x28): `verify:release` now waits for the reveal to finish. The 28px minimum is unchanged. Not seen failing in a rerun, so the cause rests on sampled measurements.
+- [x] Wrapped first card clipped at 1440x900: `.wrapped-card` min-height 520px to 440px.
+- [ ] Wrapped first card still clipped at 1280x800 (about 35px standalone, 78px in the Crew simulation). Known limitation, not fixed.
+- [x] Final commit `07ec5de` verified on Linux: 582 tests, `verify:release` 261 PASS 0 FAIL, `browser-checks` 42 PASS, `smoke` PASS, `chat-layout-checks` 185 of 185 (`docs/TEST-RESULTS.md`).
+- [ ] Real macOS and case-insensitive APFS verification of the final commit. NOT VERIFIED.

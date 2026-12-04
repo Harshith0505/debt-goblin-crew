@@ -2,6 +2,8 @@
 
 **Independent audit (Codex), December 3, 2026, commit `fc2be62` (historical, before remediation):** the installed Kiro Crew 0.14.1 CLI installed the committed package in an isolated profile. The real local gateway accepted individual app trust and enable and mounted onboarding in headless Chromium. Fictional hatching and console rendering passed. The native chat panel opened. The Haunting Report Markdown download passed in the actual gateway dashboard. A signed-in model reply, provider history and Electron-specific behavior remain unverified, so use the steps below for those checks. In a fresh profile, finish or dismiss the Crew first-run import wizard before clicking the goblin onboarding controls. The ChatEmbed harness uses real upstream UI code but a mocked gateway.
 
+**Final commit automated results.** `07ec5de` on Linux: 582 tests, `verify:release` 261 PASS 0 FAIL, `browser-checks` 42 PASS, `smoke` PASS, `chat-layout-checks` 185 of 185 (`docs/TEST-RESULTS.md`). None of these is a native Crew run.
+
 **What is already known.** On Kiro Crew 0.14.1 the user reported that install, enable, page render and real agent replies worked, for the version before this pass.
 
 **What changed since and has NOT been checked in a real host:** the host-isolation fix and pane viewport, the Goblin Confessional chat (consent dialog, follow-ups, stale block, send hold), the tool-less agent with `temporary` memory, the Haunting Report redesign, and the iMessage-style chat layout of PR #5. The owner has not yet re-tested PR #5 in a real host. The user also reported the app as much better on the real host, without details. The automated and simulated results are in `docs/TEST-RESULTS.md`; none of them is a native Crew run.
@@ -22,7 +24,7 @@ git -C <checkout printed by install> pull
 kirocrew app update debt-goblin
 ```
 
-**Example only, the owner's Mac.** The existing install on the owner's machine was cloned to the path below. Other users will have a different random suffix; do not copy it.
+**Example only (marked), one existing install.** The install on the owner's Mac was cloned to the path below. The suffix is random and differs per machine; do not copy it. Use the portable steps above.
 
 ```bash
 CHECKOUT="$HOME/.kiro/crew/app-git-checkouts/debt-goblin-crew-ejtueolm"
@@ -34,6 +36,23 @@ kirocrew app update debt-goblin
 ```
 
 `log -1` should print the latest merge on `main`. `permissions.chatLaunch.memoryModes` is now `["temporary"]` and the agent's tools changed (`tools: []`, `excludedTools: ["*"]`, `includeMcpJson: false`), so Crew may ask you to re-approve the permissions. Then force-reload the dashboard with Cmd+Shift+R (View, Force Reload in the desktop app) so the new bundle loads.
+
+### Case-insensitive checkout check (optional, needs a source checkout)
+
+The installed Crew bundle needs no build. To check the filename collision fix on a default (case-insensitive) Mac volume, clone the repository anywhere and run:
+
+```bash
+git clone https://github.com/Harshith0505/debt-goblin-crew.git
+cd debt-goblin-crew
+git checkout release/final-freeze   # or the commit you want to check
+git ls-files | tr A-Z a-z | sort | uniq -d   # expect no output
+npm ci
+npx tsc --noEmit
+npm run build
+npx vitest run
+```
+
+The `Wrapped.tsx` and `wrapped.ts` collision found by the independent audit is fixed in the final commit (the module is `wrappedCalculations.ts`). It is kept in the notes only for older commits. The final commit was checked on Linux only; a real case-insensitive volume was not available, so these commands have not been run on a Mac by anyone yet.
 
 ## 2. Checklist
 
@@ -68,6 +87,7 @@ Compare each tab with the website (https://kiroween-lime.vercel.app/ or `docs/sc
 
 | Check | Result (PASS / FAIL / NOT VERIFIED) | Notes |
 | --- | --- | --- |
+| Case-insensitive checkout build (commands above) | NOT VERIFIED | |
 | Update and re-approve | NOT VERIFIED | |
 | Tab parity | NOT VERIFIED | |
 | Chat readability | NOT VERIFIED | |
