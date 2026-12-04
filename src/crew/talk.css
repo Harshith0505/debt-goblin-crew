@@ -216,3 +216,5 @@
 @media (prefers-reduced-motion: reduce) {
   .dgc-stage::after, .dgc-empty-frame, .dgc-dot-thinking, .dgc-embed .dgc-msg-goblin { animation: none; }
 }
+/* The consent dialog is portalled to the app root; this wrapper only carries the .dgc-talk tokens and draws no box. */
+.dgc-talk.dgc-talk-portal { display: contents; }

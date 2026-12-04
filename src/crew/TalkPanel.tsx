@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { PERSONALITIES } from '../dialogue';
 import { useFocusTrap } from '../ui/useFocusTrap';
 import type { ViewProps } from '../ui/Views';
@@ -107,6 +108,11 @@ const TITLES: Record<DialogKind, string> = {
   review: 'What the goblin can see',
 };
 
+/** Renders `node` into the app root when there is one, keeping the .dgc-talk theme tokens via a display:contents wrapper. */
+function withPortal(host: Element | null, node: ReactNode) {
+  return host ? createPortal(<div className="dgc-talk dgc-talk-portal">{node}</div>, host) : node;
+}
+
 /** The consent dialog. Modal, focus-trapped, Escape closes, focus returns to the control that opened it. */
 function ConsentDialog(p: DialogProps) {
   const id = useId();
@@ -209,6 +215,7 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
   /** Fingerprint of the serialized context the goblin last received in this conversation. */
   const [sharedHash, setSharedHash] = useState<string | null>(memory?.sharedHash ?? null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const rootRef = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<{ kind: DialogKind; question: string; opener: HTMLElement | null } | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusyState] = useState(false);
@@ -503,8 +510,12 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
     </>
   );
 
+  // The dialog is drawn at the app root, not inside the panel: the panel's stacking context (z-index 1 inside the
+  // z-index 2 layout) would otherwise put the notices strip and the possession plate (z-index 5) above the dialog.
+  const portalHost = rootRef.current?.closest('.app') ?? null;
+
   return (
-    <div className="dgc-talk">
+    <div className="dgc-talk" ref={rootRef}>
       <header className="dgc-head">
         <span className="dgc-head-frame" aria-hidden="true">
           <GoblinAvatar look={look} scale={2} className="dgc-head-avatar" />
@@ -619,23 +630,25 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
         )}
       </section>
 
-      {dialog && (
-        <ConsentDialog
-          kind={dialog.kind}
-          question={dialogQuestion}
-          summary={summary}
-          opts={opts}
-          onToggle={toggle}
-          message={dialog.kind === 'review' ? '```debt-goblin-context\n' + serializeContext(ctx) + '\n```' : message}
-          inPage={!!conversation}
-          stale={stale}
-          canSend={!empty && !unavailable && !busy}
-          opener={dialog.opener}
-          onAgree={() => void agree()}
-          onCancel={closeDialog}
-          onUpdate={() => openDialog('update')}
-        />
-      )}
+      {dialog &&
+        withPortal(
+          portalHost,
+          <ConsentDialog
+            kind={dialog.kind}
+            question={dialogQuestion}
+            summary={summary}
+            opts={opts}
+            onToggle={toggle}
+            message={dialog.kind === 'review' ? '```debt-goblin-context\n' + serializeContext(ctx) + '\n```' : message}
+            inPage={!!conversation}
+            stale={stale}
+            canSend={!empty && !unavailable && !busy}
+            opener={dialog.opener}
+            onAgree={() => void agree()}
+            onCancel={closeDialog}
+            onUpdate={() => openDialog('update')}
+          />,
+        )}
     </div>
   );
 }
