@@ -26,7 +26,7 @@ Checked in the final documentation pass against `main` at `fc2be62` plus the doc
 | Stable-version requirement | PASS | `minKiroCrewVersion` is `0.14.1` in `app.json`, accepted by the 0.14.1 validator |
 | Installation and update documentation | PASS | README, `docs/MAC-VERIFICATION.md`; update command taken from `git_install.py` in the 0.14.1 source |
 | Crew-specific write-up | PASS | `docs/KIROWEEN-CREW-SUBMISSION.md` |
-| README links and relative images | PASS | `/projects/sandbox/.scratch/linkcheck.mjs` (throwaway, not committed) checked relative links and `src` images in README and `docs/**/*.md`: 0 broken. External links were not crawled. The live site returned HTTP 200 |
+| README links and relative images | PASS | A one-time manual script run during the documentation pass (not committed, so not reproducible from this repo) checked relative links and `src` images in README and `docs/**/*.md`: 0 broken. External links were not crawled. The live site returned HTTP 200 |
 | Install, enable and agent replies on a real host | USER-REPORTED | On Kiro Crew 0.14.1 on a Mac, per the owner. Not independently verified |
 | PR #5 chat layout on a real host | NOT VERIFIED | Owner has not re-tested yet |
 | Native Kiro Crew screenshots | NOT VERIFIED | None exist. See `docs/SCREENSHOT-CHECKLIST.md` |
