@@ -1,0 +1,183 @@
+/*
+ * Crew edition only: undo what the Kiro Crew dashboard does to every element on its page, inside the app root only.
+ *
+ * The host (KiroCrew 0.14.1, website/src/index.css) loads Tailwind 4.3.3 preflight in `@layer base`, plus its own base
+ * layer (margin/padding 0 and `border-color: var(--border)` on *, placeholder colour, `cursor: pointer` on buttons, an
+ * accent `:focus-visible` outline, `::selection`, 6px transparent scrollbars) and sets inherited typography on <body>
+ * (font 400 0.875rem/1.55 var(--font-body), letter-spacing, color, color-scheme on the theme root). The original
+ * website was written against browser defaults, so wherever it relied on one (paragraph and heading margins, heading
+ * sizes, list bullets and indent, button and field chrome, inline svg/canvas, fieldset and legend padding, ...) the
+ * result differed in Crew.
+ *
+ * How this file avoids changing anything the app sets itself:
+ * - Every selector is `:where(.dgcrew-root) ...`, so the element part is the whole specificity (0,0,1 at most). The
+ *   app's rules are scoped to `.dgcrew-root ...` (at least 0,1,0) and load after this file, so they always win.
+ * - Everything is unlayered, so it beats the host's layered preflight whatever the specificity.
+ * - `revert` rolls a property back to the browser's own stylesheet (it skips every author rule, layered or not), so
+ *   the value is exactly the browser default the original saw. It is used per property, never as `all: revert`, which
+ *   would also drop SVG presentation attributes and canvas width/height hints.
+ * The build step in vite.crew.config.ts leaves `:where(.dgcrew-root)` selectors as written.
+ */
+
+/* ── The root box: an emulated viewport ──
+ * The original CSS assumes the whole browser window: position: fixed layers, vw/vh sizes and width media queries.
+ * The root is sized to the visible pane by viewport.ts, clips, and is the containing block for every position: fixed
+ * descendant (layout containment). It is a named size container, so @container dgcrew (...) answers the pane's
+ * width and height (the Crew build rewrites @media width/height conditions to that). The inner scroll box plays the
+ * document's role: the app scrolls inside it as the page scrolls on the website, while fixed layers stay put. */
+.dgcrew-root {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100vh; /* until viewport.ts measures the pane */
+  overflow: hidden;
+  container: dgcrew / size;
+  contain: layout paint;
+  isolation: isolate;
+}
+.dgcrew-root > .dgcrew-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* 1% of the pane, computed here (the nearest container is the root) and inherited as px, so a nested app
+     container (.mutation-card, the status and monitor containers) can never change what "1vw" means. */
+  --dgcrew-vw: 1cqw;
+  --dgcrew-vh: 1cqh;
+  --dgcrew-vmin: 1cqmin;
+  --dgcrew-vmax: 1cqmax;
+}
+@property --dgcrew-vw { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --dgcrew-vh { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --dgcrew-vmin { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --dgcrew-vmax { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
+/* The Possession Lunge flies out of the console. The core places that origin relative to the WINDOW centre
+   (window.innerWidth/innerHeight), but here the lunge layer fills the pane, so the pane's offset from the window
+   centre (published by viewport.ts) is added, only when the core set an origin. */
+:where(.dgcrew-root) .lunge[style*='--ox'] { --dgcrew-lunge-dx: var(--dgcrew-pane-dx, 0px); --dgcrew-lunge-dy: var(--dgcrew-pane-dy, 0px); }
+
+/* ── Inherited typography: start from the initial values the original's <html> had ──
+ * Explicit values, not `revert`: for an inherited property the browser stylesheet sets nothing on a <div>, so revert
+ * would inherit the host's value again. The app's own root rule (its html/body rule, scoped to .dgcrew-root) then
+ * sets font-family, font-size, line-height, color and font smoothing on top. Visibility, pointer-events and cursor
+ * are deliberately left alone so the host can still hide or block a page it keeps alive. */
+:where(.dgcrew-root) {
+  font: initial;
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  font-kerning: auto;
+  font-optical-sizing: auto;
+  font-synthesis: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  text-align: start;
+  text-shadow: none;
+  text-rendering: auto;
+  text-decoration-skip-ink: auto;
+  text-underline-offset: auto;
+  text-underline-position: auto;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+  line-break: auto;
+  tab-size: 8;
+  quotes: auto;
+  list-style: disc outside none;
+  direction: ltr;
+  writing-mode: horizontal-tb;
+  caret-color: auto;
+  accent-color: auto;
+  image-rendering: auto;
+  -webkit-text-size-adjust: auto;
+  text-size-adjust: auto;
+  -webkit-tap-highlight-color: initial;
+  /* The host theme root sets color-scheme: dark (or light). The original had none, so form controls, pickers and
+     scrollbars used the browser's normal (light) scheme. */
+  color-scheme: normal;
+  /* A non-auto scrollbar-color turns off the host's global ::-webkit-scrollbar rules (6px, transparent thumb) for
+     every scroll box in the app, in Chromium. The colours approximate Chromium's default light scrollbar; the app's
+     own scrollbar-color rules (.panel-body, .atlas-side) still win where it sets them. */
+  scrollbar-color: #c1c1c1 #f1f1f1;
+}
+
+/* ── Preflight and host base layer, element by element ── */
+:where(.dgcrew-root) *,
+:where(.dgcrew-root) ::before,
+:where(.dgcrew-root) ::after {
+  margin: revert;
+  padding: revert;
+  border: revert;
+  /* Firefox: the host sets scrollbar colour and width on every element; revert lets the root's value inherit. */
+  scrollbar-color: revert;
+  scrollbar-width: revert;
+}
+:where(.dgcrew-root) ::backdrop { margin: revert; padding: revert; border: revert; }
+:where(.dgcrew-root) ::file-selector-button {
+  margin: revert;
+  padding: revert;
+  border: revert;
+  font: revert;
+  letter-spacing: revert;
+  color: revert;
+  border-radius: revert;
+  background-color: revert;
+  opacity: revert;
+  appearance: revert;
+  margin-inline-end: revert;
+}
+
+:where(.dgcrew-root) :is(h1, h2, h3, h4, h5, h6) { font-size: revert; font-weight: revert; }
+:where(.dgcrew-root) :is(ol, ul, menu) { list-style: revert; }
+:where(.dgcrew-root) a { color: revert; text-decoration: revert; }
+:where(.dgcrew-root) :is(b, strong) { font-weight: revert; }
+:where(.dgcrew-root) small { font-size: revert; }
+:where(.dgcrew-root) :is(sub, sup) { font-size: revert; line-height: revert; position: revert; vertical-align: revert; top: revert; bottom: revert; }
+:where(.dgcrew-root) :is(code, kbd, samp, pre) { font-family: revert; font-feature-settings: revert; font-variation-settings: revert; font-size: revert; }
+:where(.dgcrew-root) abbr[title] { text-decoration: revert; }
+:where(.dgcrew-root) hr { height: revert; color: revert; border-top-width: revert; }
+:where(.dgcrew-root) table { text-indent: revert; border-color: revert; border-collapse: revert; }
+:where(.dgcrew-root) progress { vertical-align: revert; }
+:where(.dgcrew-root) summary { display: revert; }
+:where(.dgcrew-root) :is(img, svg, video, canvas, audio, iframe, embed, object) { display: revert; vertical-align: revert; }
+/* height only where no height attribute is given: revert would also drop the attribute's presentational hint. */
+:where(.dgcrew-root) :is(img, video) { max-width: revert; }
+:where(.dgcrew-root) :is(img, video):not([height]) { height: revert; }
+:where(.dgcrew-root) :is(button, input, select, optgroup, textarea) {
+  font: revert;
+  font-feature-settings: revert;
+  font-variation-settings: revert;
+  letter-spacing: revert;
+  color: revert;
+  border-radius: revert;
+  background-color: revert;
+  opacity: revert;
+}
+:where(.dgcrew-root) :is(button, input) { appearance: revert; }
+:where(.dgcrew-root) :is(button, [role='button']) { cursor: revert; }
+:where(.dgcrew-root) select optgroup { font-weight: revert; }
+:where(.dgcrew-root) select option { padding-inline-start: revert; }
+:where(.dgcrew-root) textarea { resize: revert; }
+:where(.dgcrew-root) ::placeholder { color: revert; opacity: revert; }
+:where(.dgcrew-root) :focus-visible { outline: revert; outline-offset: revert; }
+:where(.dgcrew-root) ::selection { background: revert; color: revert; }
+/* Engine-specific pseudo-elements, one rule each: an unknown pseudo-element would void a whole selector list. */
+:where(.dgcrew-root) ::-webkit-search-decoration { -webkit-appearance: revert; }
+:where(.dgcrew-root) ::-webkit-date-and-time-value { min-height: revert; text-align: revert; }
+:where(.dgcrew-root) ::-webkit-datetime-edit { display: revert; padding-block: revert; }
+:where(.dgcrew-root) ::-webkit-datetime-edit-fields-wrapper { padding: revert; }
+:where(.dgcrew-root) ::-webkit-calendar-picker-indicator { line-height: revert; }
+:where(.dgcrew-root) ::-webkit-inner-spin-button { height: revert; }
+:where(.dgcrew-root) ::-webkit-outer-spin-button { height: revert; }
+:where(.dgcrew-root) :-moz-focusring { outline: revert; }
+:where(.dgcrew-root) :-moz-ui-invalid { box-shadow: revert; }
+
+/* ── Host class names the app also uses ──
+ * The host's unlayered `.topbar` (shell-chrome.css) is a 3-column grid. The app's .topbar is a flex row and sets
+ * display, align-items and gap itself; only the grid tracks are left over, and they are harmless under flex. Reset
+ * anyway so a future app change to display: grid cannot inherit the host's tracks. The host's Tailwind utilities that
+ * share a name with app classes (.hidden, .sr-only) produce the same result as the app's own rules. */
+:where(.dgcrew-root) .topbar { grid-template-columns: none; }
