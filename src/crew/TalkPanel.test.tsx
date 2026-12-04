@@ -6,7 +6,7 @@ import { demoTransactions } from '../finance';
 import { memoryKv } from '../storage';
 import { defaultState, derive } from '../ui/state';
 import type { GameState } from '../ui/state';
-import { RUNNING_TEXT, SHARED_LABEL, TalkPanel, UPDATE_QUESTION } from './TalkPanel';
+import { FOLLOW_UP_ERROR, RUNNING_TEXT, SHARED_LABEL, TalkPanel, THINKING_LABEL, TYPED_ERROR, UPDATE_QUESTION } from './TalkPanel';
 import type { AgentAccess } from './TalkPanel';
 import { buildAgentContext, buildChatMessage, contextualPrompts, HORNS_PROMPT, serializeContext } from './context';
 import { hashText, loadTalkMemory, saveTalkMemory, TALK_STORAGE_KEY } from './slot';
@@ -59,7 +59,13 @@ function mount(c: Fake | null, opts: { kv?: Kv; state?: GameState; openDraft?: (
   return { kv, rerender: (state: GameState) => r.rerender(ui(state)) };
 }
 
-const chips = () => within(screen.getByRole('group', { name: 'Suggested questions' })).getAllByRole('button') as HTMLButtonElement[];
+/** The suggestion chips. In a chat they fold into one "Suggestions" toggle, which this opens first. */
+const chips = () => {
+  const toggle = screen.queryByRole('button', { name: /Suggestions/ });
+  if (toggle && toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+  return within(screen.getByRole('group', { name: 'Suggested questions' })).getAllByRole('button') as HTMLButtonElement[];
+};
+const menu = () => screen.getByRole('button', { name: 'Conversation options' });
 const dialog = () => screen.getByRole('dialog');
 const exact = () => screen.getByLabelText('Exact message that will be shared with the agent').textContent ?? '';
 const agree = () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Agree & send' }));
@@ -81,8 +87,10 @@ describe('Goblin Confessional: layout', () => {
   it('shows the conversation UI first, with no permanent review section and nothing sent', () => {
     const c = fake();
     mount(c);
-    expect(screen.getByRole('heading', { name: 'Goblin Confessional' })).toBeTruthy();
-    expect(screen.getByText('Sarcastic Accountant')).toBeTruthy();
+    expect(screen.getByText('Goblin Confessional')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sarcastic Accountant' })).toBeTruthy();
+    expect(screen.getByText('Waiting for your question')).toBeTruthy();
+    expect((screen.getByLabelText('Your question for the goblin') as HTMLTextAreaElement).placeholder).toBe('Message your goblin...');
     expect(screen.getByText('The confessional is open.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.body.textContent).not.toContain('Calculated from your ledger');
@@ -258,7 +266,8 @@ describe('Goblin Confessional: conversation', () => {
     const c = fake({ status: async () => ({ running }) });
     mount(c);
     await startChat(c);
-    await waitFor(() => expect(screen.getByText('Thinking...')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(THINKING_LABEL)).toBeTruthy());
+    expect(screen.getByRole('status', { name: THINKING_LABEL })).toBeTruthy();
     for (const b of chips()) expect(b.disabled).toBe(true);
     await expect(c.onSend()('Second question', { sendId: 'a' })).rejects.toThrow();
     expect(await screen.findByText(RUNNING_TEXT)).toBeTruthy();
@@ -321,19 +330,19 @@ describe('Goblin Confessional: conversation', () => {
     const c = fake();
     const { kv } = mount(c);
     await startChat(c);
-    const menuBtn = screen.getByRole('button', { name: 'Sharing' });
+    const menuBtn = menu();
     fireEvent.click(menuBtn);
     expect(menuBtn.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Review shared info' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Review shared info' }));
     expect(within(dialog()).getByRole('heading', { level: 3 }).textContent).toBe('What the goblin can see');
     expect(within(dialog()).queryByRole('button', { name: 'Agree & send' })).toBeNull();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }));
     fireEvent.click(menuBtn);
-    fireEvent.click(screen.getByRole('button', { name: 'Change sharing preferences' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sharing preferences' }));
     expect(within(dialog()).getByRole('checkbox', { name: /Category totals/ })).toBeTruthy();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(menuBtn);
-    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New conversation' }));
     expect(screen.queryByTestId('embed')).toBeNull();
     expect(kv.getItem(TALK_STORAGE_KEY)).toBeNull();
     expect(c.send).toHaveBeenCalledTimes(1);
@@ -375,5 +384,113 @@ describe('Goblin Confessional: conversation', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Agree & open draft' }));
     await waitFor(() => expect(openDraft).toHaveBeenCalledWith(shown));
     expect(await screen.findByText(/The draft is waiting in the Kiro Crew chat/)).toBeTruthy();
+  });
+});
+
+describe('Goblin Confessional: messaging UI', () => {
+  afterEach(cleanup);
+
+  it('shows the chips before a chat, and folds them into one Suggestions toggle once the conversation has messages', async () => {
+    const c = fake();
+    mount(c);
+    expect(screen.queryByRole('button', { name: /Suggestions/ })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Suggested questions' })).toBeTruthy();
+    await startChat(c);
+    const toggle = screen.getByRole('button', { name: /Suggestions/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('group', { name: 'Suggested questions' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const group = screen.getByRole('group', { name: 'Suggested questions' });
+    expect(toggle.getAttribute('aria-controls')).toBe(group.id);
+    await waitFor(() => expect(chips()[0].disabled).toBe(false));
+    fireEvent.click(chips()[0]);
+    // Sending a suggestion folds them again.
+    expect(screen.queryByRole('group', { name: 'Suggested questions' })).toBeNull();
+    await waitFor(() => expect(c.send).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the typing dots and "Goblin is thinking..." only while a turn runs', async () => {
+    let running = true;
+    const c = fake({ status: async () => ({ running }) });
+    mount(c);
+    expect(screen.queryByRole('status', { name: THINKING_LABEL })).toBeNull();
+    await startChat(c);
+    await waitFor(() => expect(screen.getByRole('status', { name: THINKING_LABEL })).toBeTruthy());
+    expect(document.querySelector('.dgc-talk')!.hasAttribute('data-thinking')).toBe(true);
+    expect(document.querySelectorAll('.dgc-typing-bubble > i')).toHaveLength(3);
+    running = false;
+    await waitFor(() => expect(screen.getByText('Listening')).toBeTruthy());
+    expect(screen.queryByRole('status', { name: THINKING_LABEL })).toBeNull();
+    expect(document.querySelector('.dgc-talk')!.hasAttribute('data-thinking')).toBe(false);
+  });
+
+  it('keeps every action in one keyboard menu: focus moves in, arrows move, Escape returns to the button', async () => {
+    const c = fake();
+    mount(c);
+    await startChat(c);
+    const btn = menu();
+    expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+    fireEvent.click(btn);
+    const m = screen.getByRole('menu', { name: 'Conversation options' });
+    const items = within(m).getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['New conversation', 'Review shared info', 'Update financial context', 'Sharing preferences']);
+    await waitFor(() => expect(document.activeElement).toBe(items[0]));
+    fireEvent.keyDown(m, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(m, { key: 'ArrowUp' });
+    fireEvent.keyDown(m, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(items[3]);
+    fireEvent.keyDown(m, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(btn);
+    // A dialog opened from the menu hands focus back to the menu button, since the item is gone.
+    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Update financial context' }));
+    expect(within(dialog()).getByRole('heading', { level: 3 }).textContent).toBe('Share your updated numbers?');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(btn));
+    // A press outside closes it.
+    fireEvent.click(btn);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('offers Retry for a failed suggestion, which sends the same question once', async () => {
+    const c = fake();
+    mount(c);
+    await startChat(c);
+    await waitFor(() => expect(chips()[1].disabled).toBe(false));
+    const q = chips()[1].textContent;
+    c.send.mockImplementationOnce(async () => {
+      throw new Error('down');
+    });
+    fireEvent.click(chips()[1]);
+    expect((await screen.findByRole('alert')).textContent).toContain(FOLLOW_UP_ERROR);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(c.send).toHaveBeenCalledTimes(3));
+    expect(c.send.mock.calls[2]).toEqual(['debt-goblin-abc12345', q, undefined]);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull());
+  });
+
+  it('says a failed typed message is back in the box, and rethrows so the embed restores it', async () => {
+    const c = fake();
+    mount(c);
+    await startChat(c);
+    await waitFor(() => expect(chips()[0].disabled).toBe(false));
+    c.send.mockImplementationOnce(async () => {
+      throw new Error('down');
+    });
+    await act(async () => {
+      await expect(c.onSend()('Typed', { sendId: 's9' })).rejects.toThrow();
+    });
+    expect(screen.getByRole('alert').textContent).toBe(TYPED_ERROR);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('gives each personality its accent hook', () => {
+    mount(fake(), { state: { ...s, pet: { ...s.pet, personality: 'corporate-lich' } } });
+    expect(document.querySelector('.dgc-talk')!.getAttribute('data-personality')).toBe('corporate-lich');
+    expect(screen.getByRole('heading', { name: 'Corporate Lich' })).toBeTruthy();
   });
 });

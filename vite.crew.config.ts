@@ -97,6 +97,51 @@ export const scopeCss = {
   },
 };
 
+/**
+ * The host's ChatEmbed is drawn inside the app (Talk to Goblin, `.dgc-embed`). Its DOM is styled by the host's
+ * Tailwind utilities, which v0.14.1 emits UNLAYERED (website/src/index.css `@tailwind utilities`), at specificity
+ * (0,1,0). The app's own element rules (`.dgcrew-root textarea`, 0,1,1) and the root reset would beat or fill in for
+ * them, and `revert-layer` cannot help: from an unlayered rule it also reverts the unlayered utilities, which turned
+ * the embed's `flex flex-col` root into a block and pushed its composer out of the pane. So every app rule except
+ * talk.css (which styles the embed on purpose) is kept out of the host's part of that subtree: the selector's subject
+ * gets `:not(...)`, which adds no specificity. `.dgc-above` (the app's own notices and chips, mounted through
+ * `aboveComposer`) keeps the app rules.
+ */
+export const EMBED_GUARD = ':not(:where(.dgc-embed *):not(:where(.dgc-above, .dgc-above *)))';
+const TALK_CSS = /[\\/]src[\\/]crew[\\/]talk\.css$/;
+
+/** Insert `guard` on the subject compound of `selector`: before its pseudo-element, or at the end. */
+export function guardSelector(selector: string, guard = EMBED_GUARD): string {
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i];
+    if (quote) {
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (depth === 0 && c === ':' && (selector[i + 1] === ':' || /^:(before|after|first-line|first-letter)(?![\w-])/i.test(selector.slice(i)))) {
+      return selector.slice(0, i) + guard + selector.slice(i);
+    }
+  }
+  return selector + guard;
+}
+
+export const embedGuardCss = {
+  postcssPlugin: 'dgcrew-embed-guard',
+  Once(root: any) {
+    if (TALK_CSS.test(root.source?.input?.file ?? '')) return;
+    root.walkRules((rule: any) => {
+      const parent = rule.parent;
+      if (parent && parent.type === 'atrule' && /keyframes$/i.test(parent.name)) return;
+      rule.selectors = rule.selectors.map((s: string) => guardSelector(s.trim()));
+    });
+  },
+};
+
 /** The host loads one file, so the stylesheet is embedded in the module and installed once as a <style> tag. */
 function inlineCss(): Plugin {
   return {
@@ -123,7 +168,7 @@ export default defineConfig({
   base: './',
   publicDir: false,
   plugins: [react(), inlineCss()],
-  css: { postcss: { plugins: [paneViewportCss as never, scopeCss as never] } },
+  css: { postcss: { plugins: [paneViewportCss as never, scopeCss as never, embedGuardCss as never] } },
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     outDir: 'ui/dist',

@@ -1,19 +1,25 @@
 /*
- * Goblin Confessional (Talk to Goblin tab). Every rule is under .dgc-* (the Crew build also prefixes .dgcrew-root),
- * so nothing reaches the host dashboard. Uses the app's own tokens from src/ui/styles.css.
+ * Goblin Confessional (Talk to Goblin tab): an iMessage-style chat in the haunted palette. Every rule is under .dgc-*
+ * (the Crew build also prefixes .dgcrew-root), so nothing reaches the host dashboard.
  *
- * Readability fix. The host's ChatEmbed rows colour text with Tailwind token classes (text-text, text-muted,
- * bg-card text-card-fg, bg-bg-elevated ...) that resolve to the host's theme custom properties (--text, --muted,
- * --card ...; website/src/tailwind-theme.css L79-135, values in styles/design-tokens.css, selected by html[data-theme]).
- * In a light host theme --text is #3f3f46, while this app defines --bg as its own near-black void, so the embed drew
- * dark grey text on our dark panel (1.9:1). Custom properties inherit, so the fix redefines the host tokens on our
- * wrapper only: inside .dgc-talk every token is a dark-theme value from this app's palette, whatever the host theme.
+ * Host DOM inside .dgc-embed. The Crew build keeps every other app stylesheet out of the host's part of the embed
+ * (vite.crew.config.ts, embedGuardCss), so the host's own Tailwind utilities draw it. This file is the only one that
+ * styles it, and only through these hooks (see docs/CHAT-NOTES.md):
+ *   .chat-container              transcript scroller (stable theming hook, TranscriptScrollShell)
+ *   .message-bubble              reply and user bubble (stable theming hook)
+ *   [data-role="assistant"|"user"]  the row bodies of AssistantMessage / UserMessage
+ *   [data-composer-editor]       the composer textarea (ComposerEditor)
+ *   button[aria-label="Send message"], [data-testid^="stop-button"]  send and stop
+ *   [data-testid="jump-to-bottom"], [data-testid="chat-footer"]      jump pill and working indicator
+ *
+ * Readability. The host rows colour text with token classes (text-text, bg-card ...) that resolve to the host's theme
+ * custom properties. Custom properties inherit, so the wrapper redefines them with dark values from this app's
+ * palette, whatever the host theme.
  *
  * Measured WCAG 2.x contrast (relative luminance formula):
- *   goblin bubble text #e6fbe9 on #0f2a1c 14.1:1, muted #a7d4b3 9.3:1, links #b6ff3b 12.7:1
- *   user bubble text #f7f2ff on #4b2a8a 9.6:1
- *   transcript text #ede8f5 on #0e0b16 16.2:1, muted #b9b0c9 9.4:1, composer text on #1d1727 14.5:1
- * All pass AA (4.5:1) and AAA (7:1) for body text.
+ *   goblin bubble text #efeaf7 on #231a33..#1c1529 14.0:1, muted #b9b0c9 8.5:1, accents 7.4:1 or more
+ *   user bubble text #ffffff on #7a3fe0..#5b2bb5 5.8:1 (lightest stop), links #e3d6ff 6.2:1
+ *   transcript text #ede8f5 on #1a1424 14.9:1, time labels #9a91ab on #0e0b16 6.5:1
  */
 .dgc-talk {
   /* Host tokens, dark values, scoped to this wrapper. */
@@ -64,136 +70,263 @@
   color-scheme: dark;
   scrollbar-color: var(--c-line-2) transparent;
   scrollbar-width: thin;
+  /* The personality's accent: a thin edge and glow on goblin bubbles, the header ring, the typing dots. */
+  --dgc-accent: #b6ff3b;
+  --dgc-goblin-a: #231a33;
+  --dgc-goblin-b: #1c1529;
+  --dgc-user-a: #7a3fe0;
+  --dgc-user-b: #5b2bb5;
 
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  /* Beside the console: fill the panel body, but never past the bottom of the visible pane (chatFit.ts). */
   flex: 1 1 auto;
-  min-height: 420px;
+  min-height: 0;
+  max-height: var(--dgc-fit, none);
   min-width: 0;
   color: var(--c-ink);
 }
+/* A short chat (a small pane, or a panel pushed down by notices) gets a slimmer header, so the history keeps its room. */
+.dgc-talk { container: dgc-talk / size; }
+@container dgc-talk (max-width: 520px) { .dgc-talk .dgc-ctx-label { display: none; } }
+@container dgc-talk (max-height: 480px) {
+  .dgc-talk .dgc-eyebrow, .dgc-talk .dgc-ctx-label { display: none; }
+  .dgc-head { padding: 4px var(--sp-2); }
+  .dgc-head-frame { width: 32px; height: 32px; }
+  .dgc-head-avatar { width: 24px; height: 26px; }
+}
+.dgc-talk[data-personality='sarcastic-accountant'] { --dgc-accent: #ecd95c; }
+.dgc-talk[data-personality='chaotic-goblin'] { --dgc-accent: #b6ff3b; }
+.dgc-talk[data-personality='passive-aggressive-ghost'] { --dgc-accent: #9fe8ff; }
+.dgc-talk[data-personality='dramatic-victorian-demon'] { --dgc-accent: #ff8b9a; }
+.dgc-talk[data-personality='corporate-lich'] { --dgc-accent: #b9a3e8; }
 /* WebKit/Safari scrollbars inside the wrapper: thin, dark, no white track. */
 .dgc-talk ::-webkit-scrollbar { width: 8px; height: 8px; }
 .dgc-talk ::-webkit-scrollbar-track { background: transparent; }
 .dgc-talk ::-webkit-scrollbar-thumb { background: var(--c-line-2); border-radius: var(--r-pill); }
 .dgc-talk ::-webkit-scrollbar-corner { background: transparent; }
 
-/* The chat fills the panel: the panel body stops scrolling while this tab is open, so the embed's transcript is the
- * only scroll region. Flex sizing only, so it follows whatever height the panel (or the Crew pane) gives it. */
+/* ── Layout ──
+ * The talk view's panel body stops scrolling and becomes a flex column (scoped with :has to this view only), so the
+ * embed's transcript is the one scroll region. The chat's max height ends at the pane's bottom edge (--dgc-fit). */
 .panel-body:has(> .view > .xview-talk) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: var(--sp-3); }
 .panel-body > .view:has(> .xview-talk) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .xview-talk { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-/* One column (narrow): the panel grows with its content, so the chat takes a fixed share of the pane. */
-@media (max-width: 960px) { .dgc-talk { height: clamp(460px, 78vh, 760px); flex: none; } }
+/* One column: the console sits above and the panel grows with its content, so the chat takes the pane's height minus
+ * the panel head (--dgc-solo): with the panel scrolled to the top of the pane, header and composer are both on screen. */
+@media (max-width: 960px) { .dgc-talk { flex: none; height: var(--dgc-solo, clamp(460px, 78vh, 760px)); max-height: none; } }
 
-/* Header */
-.dgc-head { display: flex; align-items: center; gap: var(--sp-3); flex: none; min-width: 0; padding: var(--sp-2) var(--sp-3); background: linear-gradient(90deg, rgba(15, 42, 28, 0.85), rgba(18, 14, 26, 0.9) 60%); border: 1px solid var(--c-line); border-radius: var(--r-md); box-shadow: var(--sh-1); }
-.dgc-head-frame { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--r-md); background: radial-gradient(circle at 50% 60%, rgba(182, 255, 59, 0.18), transparent 70%), var(--c-lcd); border: 1px solid var(--c-lime-deep); box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.6); }
-.dgc-head-avatar { width: 40px; height: 44px; image-rendering: pixelated; }
+/* ── Header ── */
+.dgc-head { display: flex; align-items: center; gap: var(--sp-2); flex: none; min-width: 0; padding: 6px var(--sp-3); background: linear-gradient(90deg, rgba(35, 26, 51, 0.92), rgba(18, 14, 26, 0.92) 70%); border: 1px solid var(--c-line); border-radius: 16px; box-shadow: var(--sh-1); }
+.dgc-head-frame { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--dgc-accent) 22%, transparent), transparent 70%), var(--c-lcd); border: 1px solid color-mix(in srgb, var(--dgc-accent) 55%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--dgc-accent) 25%, transparent); overflow: hidden; }
+.dgc-head-avatar { width: 30px; height: 33px; image-rendering: pixelated; }
 .dgc-head-text { flex: 1 1 auto; min-width: 0; }
-.dgc-talk .dgc-title { margin: 0; font-family: var(--font-pixel); font-size: 15px; letter-spacing: 0.05em; line-height: 1.2; color: var(--c-lime); text-shadow: var(--glow-lime); }
-.dgc-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 0; font-size: var(--fs-sm); color: var(--c-ink-dim); }
-.dgc-name { color: var(--c-ghost); font-weight: 600; }
-.dgc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-lime); box-shadow: 0 0 6px rgba(182, 255, 59, 0.7); }
-.dgc-dot-thinking { background: var(--c-yellow); box-shadow: 0 0 6px rgba(236, 217, 92, 0.8); animation: dgc-pulse 1.2s ease-in-out infinite; }
+.dgc-talk .dgc-eyebrow { margin: 0; font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.12em; line-height: 1.2; text-transform: uppercase; color: var(--c-ink-dim); }
+.dgc-talk .dgc-title { margin: 1px 0 0; font-family: var(--font-body); font-size: 15px; font-weight: 700; letter-spacing: 0; line-height: 1.2; color: var(--c-ink); text-shadow: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dgc-sub { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 12px; line-height: 1.2; color: var(--c-ink-dim); }
+.dgc-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c-lime); box-shadow: 0 0 6px rgba(182, 255, 59, 0.7); }
+.dgc-dot-thinking { background: var(--dgc-accent); box-shadow: 0 0 6px color-mix(in srgb, var(--dgc-accent) 80%, transparent); animation: dgc-pulse 1.2s ease-in-out infinite; }
 .dgc-dot-error { background: var(--c-crimson); box-shadow: 0 0 6px rgba(226, 57, 79, 0.8); }
 .dgc-dot-off { background: var(--c-line-2); box-shadow: none; }
 @keyframes dgc-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
-/* Context indicator and its small menu */
-.dgc-ctx { position: relative; display: flex; align-items: center; gap: var(--sp-2); flex: none; max-width: 48%; }
-.dgc-ctx-label { font-size: 12px; line-height: 1.3; color: #a7d4b3; }
+/* Shared-context label and the one conversation menu */
+.dgc-ctx { position: relative; display: flex; align-items: center; gap: var(--sp-2); flex: 0 1 auto; min-width: 0; max-width: 50%; }
+.dgc-ctx-label { min-width: 0; font-size: 11.5px; line-height: 1.3; color: #a7d4b3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .dgc-ctx-label::before { content: '\25CF'; margin-right: 4px; color: var(--c-lime); font-size: 9px; vertical-align: 1px; }
 .dgc-ctx-label.stale { color: var(--c-yellow); }
 .dgc-ctx-label.stale::before { color: var(--c-yellow); }
-.dgc-talk .dgc-ctx-btn { flex: none; min-height: 28px; margin: 0; padding: 2px 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--c-ink); background: var(--c-panel-3); border: 1px solid var(--c-line-2); border-radius: var(--r-pill); cursor: pointer; }
-.dgc-talk .dgc-ctx-btn:hover { border-color: var(--c-lavender); }
-.dgc-ctx-menu { position: absolute; z-index: 10; top: calc(100% + 6px); right: 0; display: grid; min-width: 220px; padding: var(--sp-1); background: var(--c-panel-2); border: 1px solid var(--c-line-2); border-radius: var(--r-md); box-shadow: var(--sh-2); }
-.dgc-talk .dgc-ctx-menu > button { margin: 0; padding: 8px 10px; font: inherit; font-size: var(--fs-sm); text-align: left; color: var(--c-ink); background: transparent; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+.dgc-talk .dgc-menu-btn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; margin: 0; padding: 0; color: var(--c-ink); background: var(--c-panel-3); border: 1px solid var(--c-line-2); border-radius: 50%; cursor: pointer; }
+.dgc-talk .dgc-menu-btn:hover, .dgc-talk .dgc-menu-btn[aria-expanded='true'] { border-color: var(--dgc-accent); color: var(--dgc-accent); }
+.dgc-talk .dgc-menu-btn:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+.dgc-ctx-menu { position: absolute; z-index: 10; top: calc(100% + 6px); right: 0; display: grid; min-width: 220px; padding: 4px; background: var(--c-panel-2); border: 1px solid var(--c-line-2); border-radius: 12px; box-shadow: var(--sh-2); }
+.dgc-talk .dgc-ctx-menu > button { margin: 0; padding: 8px 10px; font: inherit; font-size: var(--fs-sm); text-align: left; color: var(--c-ink); background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
 .dgc-talk .dgc-ctx-menu > button:hover:not(:disabled) { background: var(--c-panel-3); }
+.dgc-talk .dgc-ctx-menu > button:focus-visible { outline: none; background: var(--c-panel-3); box-shadow: inset 0 0 0 2px var(--c-yellow); }
 .dgc-talk .dgc-ctx-menu > button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Compact notices */
-.dgc-talk .dgc-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: 6px var(--sp-3); font-size: var(--fs-sm); line-height: 1.4; flex: none; }
+.dgc-talk .dgc-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: 6px var(--sp-3); font-size: var(--fs-sm); line-height: 1.4; flex: none; border-radius: 12px; }
 .dgc-talk .dgc-note .btn { margin: 0; }
 .dgc-talk .dgc-note.small { color: var(--c-ink-dim); }
+.dgc-talk .dgc-retry { margin: 0 0 0 auto; padding: 2px 12px; min-height: 26px; font: inherit; font-size: 12px; font-weight: 700; color: var(--c-ink); background: rgba(226, 57, 79, 0.25); border: 1px solid var(--c-crimson); border-radius: var(--r-pill); cursor: pointer; }
+.dgc-talk .dgc-retry:disabled { opacity: 0.5; cursor: not-allowed; }
+.dgc-talk .dgc-retry:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
 
-/* The stage: holds either the embed or the empty state, and takes all remaining height. */
-.dgc-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--c-line); border-radius: var(--r-md); background: radial-gradient(ellipse 90% 60% at 50% 110%, rgba(93, 138, 20, 0.12), transparent 70%), var(--bg); }
+/* ── Stage: holds the embed or the empty state, and takes all remaining height ── */
+.dgc-stage { container: dgc-stage / size; position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--c-line); border-radius: 18px; background: radial-gradient(ellipse 90% 60% at 50% 110%, color-mix(in srgb, var(--dgc-accent) 8%, transparent), transparent 70%), #110d19; }
 /* Fog that drifts along the bottom: off for calm, reduced motion, horror 0 and the OS preference. */
-.dgc-stage::after { content: ''; position: absolute; left: -20%; right: -20%; bottom: 0; height: 40%; pointer-events: none; background: radial-gradient(ellipse 50% 60% at 30% 100%, rgba(201, 247, 214, 0.05), transparent 70%), radial-gradient(ellipse 40% 50% at 75% 100%, rgba(185, 163, 232, 0.05), transparent 70%); animation: dgc-fog 18s ease-in-out infinite alternate; }
+.dgc-stage::after { content: ''; position: absolute; left: -20%; right: -20%; bottom: 0; height: 40%; pointer-events: none; background: radial-gradient(ellipse 50% 60% at 30% 100%, rgba(201, 247, 214, 0.04), transparent 70%), radial-gradient(ellipse 40% 50% at 75% 100%, rgba(185, 163, 232, 0.05), transparent 70%); animation: dgc-fog 18s ease-in-out infinite alternate; }
 @keyframes dgc-fog { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
 .app.reduced .dgc-stage::after, .app.fx-calm .dgc-stage::after { animation: none; }
 .app.horror-0 .dgc-stage::after { display: none; }
 
-/* The host embed. Its root is h-full min-h-0, so it needs a box with a definite height: a flex column child. */
-.dgc-embed { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font: 400 14px/1.55 var(--font-body); letter-spacing: normal; color: var(--text); text-align: start; white-space: normal; }
+/* ── The host embed. Its root is `flex flex-col h-full min-h-0 overflow-hidden`: this box gives it a definite height. ── */
+.dgc-embed { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font: 400 14px/1.5 var(--font-body); letter-spacing: normal; color: var(--text); text-align: start; white-space: normal; --mc-message-font-size: 14px; }
 .dgc-embed > * { flex: 1 1 auto; min-height: 0; }
-/*
- * The host draws everything inside .dgc-embed with its own (layered) Tailwind styles. revert-layer hands each
- * property back to those, undoing both the Crew root reset (first selector, beats its :where() specificity) and the
- * app's own element rules (second selector: the only element types src/ui and crew.css style), for the host's DOM only. SVG paint and element sizes are left alone so icons keep their attributes.
- */
-:where(.dgc-embed) *, :where(.dgc-embed) ::before, :where(.dgc-embed) ::after,
-.dgc-embed :is(label, input, select, textarea, fieldset, legend, h3, h4, h5, code) {
-  margin: revert-layer; padding: revert-layer; border: revert-layer; border-radius: revert-layer; outline: revert-layer; outline-offset: revert-layer;
-  background: revert-layer; box-shadow: revert-layer; color: revert-layer; font: revert-layer; letter-spacing: revert-layer;
-  display: revert-layer; min-height: revert-layer; max-width: revert-layer; appearance: revert-layer; cursor: revert-layer; opacity: revert-layer;
-  list-style: revert-layer; text-decoration: revert-layer; vertical-align: revert-layer; resize: revert-layer; accent-color: revert-layer;
-  scrollbar-color: revert-layer; scrollbar-width: revert-layer; transition: revert-layer;
-}
+.dgc-embed .chat-container { scroll-padding-bottom: 12px; }
+.dgc-embed .chat-container:focus-visible { outline: 2px solid var(--c-yellow); outline-offset: -2px; border-radius: 16px; }
 
-/* Rows (drawn through the documented ctx.wrapper of the built-in user and assistant renderers) */
-.dgc-embed .dgc-msg { display: flex; align-items: flex-end; gap: var(--sp-2); min-width: 0; max-width: min(100%, 680px); }
-.dgc-embed .dgc-msg-goblin { align-self: flex-start; animation: dgc-rise var(--t-med) var(--ease-out) 1; }
+/* Rows: drawn through the documented ctx.wrapper of the built-in renderers. The host row wrapper adds py-1; grouped
+ * bubbles sit closer together. */
+.dgc-embed [data-chat-scope]:has(.dgc-msg:not(.dgc-first)) { padding-top: 0; }
+.dgc-embed [data-chat-scope]:has(.dgc-msg:not(.dgc-last)) { padding-bottom: 1px; }
+.dgc-embed .dgc-msg { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.dgc-embed .dgc-msg-goblin { align-self: flex-start; max-width: min(82%, calc(100% - 64px), 640px); animation: dgc-rise var(--t-med) var(--ease-out) 1; }
+.dgc-embed .dgc-msg-user { align-self: flex-end; justify-content: flex-end; max-width: min(82%, calc(100% - 64px), 600px); }
+.dgc-embed .dgc-msg-goblin.dgc-first { margin-top: 6px; }
+.dgc-embed .dgc-avatar, .dgc-embed .dgc-avatar-slot { flex: none; width: 28px; height: 28px; margin: 0; }
+.dgc-embed .dgc-msg-goblin:has(.dgc-details) :is(.dgc-avatar, .dgc-avatar-slot) { margin-bottom: 19px; }
+.dgc-embed .dgc-avatar { border-radius: 50%; background: var(--c-lcd); border: 1px solid color-mix(in srgb, var(--dgc-accent) 50%, transparent); image-rendering: pixelated; object-fit: contain; padding: 2px; box-sizing: border-box; }
+.dgc-embed .dgc-bubble { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dgc-embed .dgc-bubble-goblin { display: flex; flex-direction: column; align-items: flex-start; }
+
+/* Bubbles: the host's .message-bubble, so the hover row (time, Copy) stays below the bubble. The tail is a small
+ * notch at the outer bottom corner of the last bubble in a group. */
+.dgc-embed .dgc-msg .message-bubble { position: relative; overflow: visible; max-width: 100%; padding: 9px 14px; font-size: 14px; line-height: 1.5; border-radius: 18px; }
+.dgc-embed .dgc-msg .message-bubble :is(pre, table) { display: block; max-width: 100%; overflow: auto; }
+.dgc-embed .dgc-msg .message-bubble > :first-child, .dgc-embed .dgc-msg .message-bubble > * > :first-child { margin-top: 0; }
+.dgc-embed .dgc-msg .message-bubble > :last-child, .dgc-embed .dgc-msg .message-bubble > * > :last-child { margin-bottom: 0; }
+.dgc-embed .dgc-msg .message-bubble p { margin: 0 0 0.5em; }
+.dgc-embed .dgc-msg .message-bubble :is(ul, ol) { margin: 0.25em 0 0.5em; padding-left: 1.25em; }
+.dgc-embed .dgc-msg .message-bubble li + li { margin-top: 0.15em; }
+
+.dgc-embed .dgc-msg-goblin .message-bubble {
+  --text: #efeaf7; --text-strong: #ffffff; --muted: #b9b0c9; --bg-accent: #15101f; --bg-elevated: #2a2040; --border: #3b3050; --border-strong: #54476e;
+  color: var(--text); background: linear-gradient(180deg, var(--dgc-goblin-a), var(--dgc-goblin-b));
+  border: 1px solid color-mix(in srgb, var(--dgc-accent) 26%, #3b3050);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 14px color-mix(in srgb, var(--dgc-accent) 9%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.dgc-embed .dgc-msg-goblin:not(.dgc-first) .message-bubble { border-top-left-radius: 6px; }
+.dgc-embed .dgc-msg-goblin:not(.dgc-last) .message-bubble { border-bottom-left-radius: 6px; }
+.dgc-embed .dgc-msg-goblin.dgc-last .message-bubble { border-bottom-left-radius: 4px; }
+.dgc-embed .dgc-msg-goblin.dgc-last .message-bubble::before { content: ''; position: absolute; left: -6px; bottom: -1px; width: 10px; height: 12px; background: var(--dgc-goblin-b); border-left: 1px solid color-mix(in srgb, var(--dgc-accent) 26%, #3b3050); border-bottom: 1px solid color-mix(in srgb, var(--dgc-accent) 26%, #3b3050); border-bottom-left-radius: 10px; clip-path: polygon(0 100%, 100% 0, 100% 100%); pointer-events: none; }
+/* Money figures: the agent is asked to bold them. */
+.dgc-embed .dgc-msg-goblin .message-bubble :is(strong, b) { color: #ffffff; font-weight: 700; background: linear-gradient(transparent 62%, color-mix(in srgb, var(--dgc-accent) 30%, transparent) 62%); padding: 0 1px; border-radius: 2px; }
+.dgc-embed .dgc-msg-goblin .message-bubble a { color: var(--dgc-accent); }
+
 .dgc-embed .dgc-msg-user {
-  align-self: flex-end; justify-content: flex-end;
   /* The built-in user bubble is bg-card text-card-fg (accent tone: bg-accent text-accent-fg): repaint it violet. */
-  --card: #4b2a8a; --card-fg: #f7f2ff; --accent: #4b2a8a; --accent-fg: #f7f2ff; --accent-subtle: #3a2270; --text: #f7f2ff; --text-strong: #ffffff; --muted: #ddd0f7; --border-strong: #8c6ad6;
+  --card: var(--dgc-user-b); --card-fg: #ffffff; --accent: var(--dgc-user-b); --accent-fg: #ffffff; --accent-subtle: #3a2270; --text: #ffffff; --text-strong: #ffffff; --muted: #e3d6ff; --border-strong: #8c6ad6;
 }
-.dgc-embed .dgc-msg-user .message-bubble { box-shadow: 0 0 0 1px rgba(185, 163, 232, 0.45), 0 4px 14px rgba(43, 20, 80, 0.5); }
-.dgc-embed .dgc-avatar { flex: none; width: 30px; height: 33px; margin: 0 0 2px; padding: 0; border-radius: var(--r-sm); background: var(--c-lcd); border: 1px solid var(--c-lime-deep); image-rendering: pixelated; }
-.dgc-embed .dgc-bubble { min-width: 0; max-width: 100%; overflow-wrap: anywhere; border-radius: 14px; }
-.dgc-embed .dgc-bubble-goblin {
-  --text: #e6fbe9; --text-strong: #ffffff; --muted: #a7d4b3; --bg-accent: #081a10; --bg-elevated: #0b2216; --border: #1f5a3a; --border-strong: #2f7a50;
-  padding: 10px 14px; color: var(--text); background: linear-gradient(180deg, #123322, #0f2a1c); border: 1px solid rgba(182, 255, 59, 0.38); border-bottom-left-radius: 4px; box-shadow: 0 0 14px rgba(72, 224, 136, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-.dgc-embed .dgc-bubble-goblin .message-bubble { font-size: 14.5px; line-height: 1.6; }
-.dgc-embed .dgc-bubble-goblin :is(strong, b) { color: #ffffff; }
-.dgc-embed .dgc-bubble-user { padding: 8px 14px; color: #f7f2ff; background: #4b2a8a; border-bottom-right-radius: 4px; box-shadow: 0 0 0 1px rgba(185, 163, 232, 0.45); }
-.dgc-embed .dgcrew-ctxrow { display: flex; flex-direction: column; gap: var(--sp-1); }
+.dgc-embed .dgc-msg-user .message-bubble, .dgc-embed .dgc-bubble-user { width: fit-content; max-width: 100%; padding: 9px 14px; color: #ffffff; background: linear-gradient(135deg, var(--dgc-user-a), var(--dgc-user-b)); border: 0; border-radius: 18px; box-shadow: 0 3px 12px rgba(58, 26, 120, 0.45); }
+.dgc-embed .dgc-msg-user .message-bubble a { color: #e3d6ff; }
+.dgc-embed .dgc-msg-user:not(.dgc-first) :is(.message-bubble, .dgc-bubble-user) { border-top-right-radius: 6px; }
+.dgc-embed .dgc-msg-user:not(.dgc-last) :is(.message-bubble, .dgc-bubble-user) { border-bottom-right-radius: 6px; }
+.dgc-embed .dgc-msg-user.dgc-last :is(.message-bubble, .dgc-bubble-user) { border-bottom-right-radius: 4px; }
+.dgc-embed .dgc-msg-user.dgc-last .dgc-bubble-user { position: relative; }
+.dgc-embed .dgc-msg-user.dgc-last :is(.message-bubble, .dgc-bubble-user)::before { content: ''; position: absolute; right: -6px; bottom: 0; width: 10px; height: 12px; background: var(--dgc-user-b); border-bottom-right-radius: 10px; clip-path: polygon(0 0, 100% 100%, 0 100%); pointer-events: none; }
+.dgc-embed .dgcrew-ctxrow { display: flex; flex-direction: column; gap: 4px; width: max-content; max-width: 100%; }
 .dgc-embed .dgcrew-ctxrow-q { margin: 0; }
-.dgc-embed .dgcrew-ctxchip { align-self: flex-start; padding: 1px var(--sp-2); border: 1px solid rgba(221, 208, 247, 0.5); border-radius: var(--r-pill); font-size: 11.5px; color: #ddd0f7; }
+.dgc-embed .dgcrew-ctxchip { align-self: flex-start; max-width: 100%; padding: 1px 8px; border: 1px solid rgba(227, 214, 255, 0.55); border-radius: var(--r-pill); font-size: 11.5px; color: #f1eaff; }
+
+/* The host's hover row under each bubble (time, Copy, reveal on hover or focus): moved beside the bubble's bottom
+ * corner, on the free side, so it takes no height and grouped bubbles stay close. Hooks: the user row's
+ * [data-message-actions]; on the reply, the row body's child that holds buttons and is not the bubble. */
+.dgc-embed .dgc-msg [data-role] { position: relative; }
+/* The side row must never widen the transcript: the scroller is overflow-x hidden, which can still be scrolled
+ * sideways by focus. clip draws no scroll box. */
+.dgc-embed [data-chat-scope] { overflow-x: clip; }
+/* The host's row body is overflow-hidden, which focus (Tab onto Copy) can still scroll sideways; clip cannot scroll.
+ * The bubbles also leave room on the free side for the hover row, so nothing is cut. */
+.dgc-embed .chat-message-body:has(> .dgc-msg), .dgc-embed :has(> .chat-message-body > .dgc-msg) { overflow: clip; }
+.dgc-embed .dgc-msg-goblin [data-role='assistant'] > div:not(.message-bubble):has(> button),
+.dgc-embed .dgc-msg-user [data-role='user'] > [data-message-actions] { position: absolute; bottom: 0; margin: 0; white-space: nowrap; z-index: 2; }
+.dgc-embed .dgc-msg-goblin [data-role='assistant'] > div:not(.message-bubble):has(> button) { left: 100%; padding-left: 6px; }
+.dgc-embed .dgc-msg-user [data-role='user'] > [data-message-actions] { right: 100%; padding-right: 6px; flex-direction: row-reverse; }
+.dgc-embed .dgc-msg [data-role] button { color: #b9b0c9; }
+.dgc-embed .dgc-msg [data-role] span[title] { font-size: 11px; color: #9a91ab; }
+
+/* Turn details: the model, credits and duration the host footer would print, behind a disclosure. */
+.dgc-embed .dgc-details { margin: 2px 0 0 4px; font-size: 11px; line-height: 1.4; color: #9a91ab; }
+.dgc-embed .dgc-details > summary { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; list-style: none; cursor: pointer; border-radius: var(--r-pill); }
+.dgc-embed .dgc-details > summary::-webkit-details-marker { display: none; }
+.dgc-embed .dgc-details > summary::before { content: '\25B8'; font-size: 9px; }
+.dgc-embed .dgc-details[open] > summary::before { content: '\25BE'; }
+.dgc-embed .dgc-details > summary:hover { color: var(--c-ink); }
+.dgc-embed .dgc-details > summary:focus-visible { outline: 2px solid var(--c-yellow); outline-offset: 1px; }
+.dgc-embed .dgc-details-body { display: block; padding: 2px 6px 0; font-variant-numeric: tabular-nums; }
+
+/* Time labels between groups */
+.dgc-embed .dgc-divider { align-self: stretch; margin: 10px 0 4px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: #9a91ab; }
+
 @keyframes dgc-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .app.reduced .dgc-embed .dgc-msg-goblin, .app.fx-calm .dgc-embed .dgc-msg-goblin { animation: none; }
 
-/* Above the composer: notices and compact chips */
-.dgc-embed .dgc-above { display: grid; gap: 6px; padding: 6px var(--sp-3) 2px; }
-.dgc-talk .dgc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; min-width: 0; }
-.dgc-talk .dgc-chips .dgc-chip {
-  min-height: 26px; max-width: 100%; margin: 0; padding: 2px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: inherit; font-family: var(--font-body); font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--c-ink);
-  background: var(--c-panel-3); border: 1px solid var(--c-line-2); border-radius: var(--r-pill); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast);
-}
-.dgc-talk .dgc-chips .dgc-chip:hover:not(:disabled) { border-color: var(--c-lime); box-shadow: var(--glow-lime); }
-.dgc-talk .dgc-chips .dgc-chip:disabled { opacity: 0.45; cursor: not-allowed; }
-.dgc-talk .dgc-chips .dgc-chip:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+/* Our typing dots replace the host's plain "Thinking..." row while this app knows a turn is running, so the two never
+ * show together. Stop, stall and kill states of that row are kept. The dots step aside once reply text streams in. */
+.dgc-talk[data-thinking] .dgc-embed [data-testid='chat-footer']:has([role='status'][aria-label]):not(:has([data-testid='chat-footer-stall'])) { display: none; }
+.dgc-embed:has(.dgc-msg-streaming) .dgc-typing { display: none; }
+.dgc-talk .dgc-typing { display: flex; align-items: flex-end; gap: 8px; padding: 2px 0 2px 36px; }
+.dgc-talk .dgc-typing-bubble { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; background: linear-gradient(180deg, var(--dgc-goblin-a), var(--dgc-goblin-b)); border: 1px solid color-mix(in srgb, var(--dgc-accent) 26%, #3b3050); border-radius: 18px 18px 18px 4px; }
+.dgc-talk .dgc-typing-bubble > i { width: 7px; height: 7px; border-radius: 50%; background: var(--dgc-accent); opacity: 0.4; animation: dgc-dot 1.2s ease-in-out infinite; }
+.dgc-talk .dgc-typing-bubble > i:nth-child(2) { animation-delay: 0.15s; }
+.dgc-talk .dgc-typing-bubble > i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dgc-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+.app.reduced .dgc-talk .dgc-typing-bubble > i, .app.fx-calm .dgc-talk .dgc-typing-bubble > i { animation: none; opacity: 0.75; }
+.dgc-empty .dgc-typing { padding: 0; justify-content: center; }
 
-/* Empty state (before the first question) */
+/* Above the composer: typing dots, notices and the suggestions */
+.dgc-embed .dgc-above { display: grid; gap: 6px; padding: 4px 14px 0; }
+.dgc-talk .dgc-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.dgc-talk .dgc-suggest-toggle, .dgc-talk .dgc-chips .dgc-chip {
+  min-height: 26px; max-width: 100%; margin: 0; padding: 2px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: inherit; font-family: var(--font-body); font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--c-ink);
+  background: rgba(42, 32, 64, 0.85); border: 1px solid var(--c-line-2); border-radius: var(--r-pill); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.dgc-talk .dgc-suggest-toggle[aria-expanded='true'] { border-color: var(--dgc-accent); color: var(--dgc-accent); }
+/* One row whatever the width: it scrolls sideways (wheel, touch, or Tab, which brings each chip into view), so the
+ * suggestions can never push the composer out of the pane. */
+.dgc-talk .dgc-suggest { flex-wrap: nowrap; }
+.dgc-talk .dgc-chips { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; margin: 0; padding: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.dgc-talk .dgc-chips::-webkit-scrollbar { display: none; }
+.dgc-talk .dgc-chips .dgc-chip, .dgc-talk .dgc-suggest-toggle { flex: none; max-width: 85%; }
+.dgc-talk :is(.dgc-chips .dgc-chip, .dgc-suggest-toggle):hover:not(:disabled) { border-color: var(--dgc-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--dgc-accent) 30%, transparent); }
+.dgc-talk .dgc-chips .dgc-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.dgc-talk :is(.dgc-chips .dgc-chip, .dgc-suggest-toggle):focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+
+/* The embed's composer: a pill field and a round send or stop button. Found by the editor's data hook, not by class. */
+.dgc-embed div:has(> div > [data-composer-editor]) { align-items: flex-end; gap: 8px; padding: 8px 12px 12px; }
+.dgc-embed div:has(> [data-composer-editor]) { background: #1d1727; border: 1px solid var(--c-line-2); border-radius: 21px; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.dgc-embed div:has(> [data-composer-editor]):focus-within { border-color: color-mix(in srgb, var(--dgc-accent) 70%, var(--c-line-2)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dgc-accent) 18%, transparent); }
+.dgc-embed [data-composer-editor] { border-color: transparent; border-radius: 21px; min-height: 40px; padding-left: 14px; padding-right: 14px; color: var(--text); }
+.dgc-embed [data-composer-editor]:focus-visible { border-color: transparent; }
+.dgc-embed [data-composer-editor]::placeholder { color: #9a91ab; }
+.dgc-embed [data-composer-editor]:disabled { opacity: 0.7; cursor: progress; }
+.dgc-embed div:has(> div > [data-composer-editor]) > button:last-child, .dgc-embed [data-testid^='stop-button'] {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 50%;
+}
+.dgc-embed div:has(> div > [data-composer-editor]) > button[aria-label='Send message'] { color: #ffffff; background: linear-gradient(135deg, var(--dgc-user-a), var(--dgc-user-b)); box-shadow: 0 2px 10px rgba(91, 43, 181, 0.5); }
+.dgc-embed div:has(> div > [data-composer-editor]) > button:last-child:disabled { color: #9a91ab; background: #2a2040; box-shadow: none; opacity: 1; }
+.dgc-embed [data-testid^='stop-button'] { color: #ffffff; background: #8f2335; border: 1px solid var(--c-crimson); }
+.dgc-embed div:has(> div > [data-composer-editor]) button:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+
+/* Jump to latest: the host pill, in the app's palette. */
+.dgc-embed [data-testid='jump-to-bottom'] { width: 36px; height: 36px; color: var(--c-ink); background: rgba(35, 26, 51, 0.95); border: 1px solid color-mix(in srgb, var(--dgc-accent) 55%, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in srgb, var(--dgc-accent) 25%, transparent); backdrop-filter: none; }
+.dgc-embed [data-testid='jump-to-bottom']:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+
+/* ── Empty state (before the first question) ── */
 .dgc-empty { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-4); text-align: center; }
-.dgc-empty-frame { display: grid; place-items: center; width: 108px; height: 108px; border-radius: 50%; background: radial-gradient(circle, rgba(182, 255, 59, 0.16), rgba(11, 26, 18, 0.9) 65%); border: 1px solid var(--c-lime-deep); box-shadow: 0 0 24px rgba(182, 255, 59, 0.18); animation: dgc-candle 4.5s ease-in-out infinite; }
+.dgc-empty-frame { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--dgc-accent) 16%, transparent), rgba(17, 13, 25, 0.9) 65%); border: 1px solid color-mix(in srgb, var(--dgc-accent) 45%, transparent); box-shadow: 0 0 24px color-mix(in srgb, var(--dgc-accent) 18%, transparent); animation: dgc-candle 4.5s ease-in-out infinite; }
 .dgc-empty-avatar { width: 80px; height: 88px; image-rendering: pixelated; }
-@keyframes dgc-candle { 0%, 100% { box-shadow: 0 0 24px rgba(182, 255, 59, 0.18); } 40% { box-shadow: 0 0 30px rgba(182, 255, 59, 0.26); } 70% { box-shadow: 0 0 20px rgba(182, 255, 59, 0.14); } }
+@keyframes dgc-candle { 0%, 100% { opacity: 1; } 40% { opacity: 0.92; } 70% { opacity: 0.97; } }
 .app.reduced .dgc-empty-frame, .app.fx-calm .dgc-empty-frame, .app.horror-0 .dgc-empty-frame { animation: none; }
 .dgc-talk .dgc-empty-title { margin: var(--sp-1) 0 0; font-family: var(--font-pixel); font-size: 14px; letter-spacing: 0.05em; color: var(--c-ghost); }
 .dgc-talk .dgc-empty-text { max-width: 44ch; margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--c-ink-dim); }
 
-/* Pre-chat composer, pinned at the bottom of the stage */
-.dgc-composer { position: relative; z-index: 1; flex: none; display: grid; gap: 6px; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-top: 1px solid var(--c-line); background: rgba(14, 11, 22, 0.92); }
-.dgc-form { display: flex; gap: var(--sp-2); align-items: flex-end; min-width: 0; }
-.dgc-talk .dgc-form textarea { flex: 1 1 auto; min-width: 0; min-height: 38px; max-height: 120px; margin: 0; resize: none; font-size: var(--fs-md); line-height: 1.4; }
-.dgc-talk .dgc-form .dgc-send { flex: none; margin: 0; min-height: 38px; }
+/* A short stage (beside a tall console, or a small pane) drops the big avatar so the empty state never needs a scrollbar. */
+@container dgc-stage (max-height: 440px) { .dgc-empty-frame { display: none; } .dgc-empty { gap: 6px; padding: var(--sp-2) var(--sp-3); } }
+@container dgc-stage (max-height: 300px) { .dgc-talk .dgc-empty-text { display: none; } }
+
+/* Pre-chat composer, pinned at the bottom of the stage: the same pill and round button as the embed's. */
+.dgc-composer { position: relative; z-index: 1; flex: none; display: grid; gap: 6px; padding: 8px 12px 12px; background: rgba(17, 13, 25, 0.92); }
+.dgc-form { display: flex; gap: 8px; align-items: flex-end; min-width: 0; }
+.dgc-talk .dgc-form textarea { flex: 1 1 auto; min-width: 0; min-height: 40px; max-height: 120px; margin: 0; padding: 9px 14px; resize: none; font-size: 14px; line-height: 1.4; background: #1d1727; border: 1px solid var(--c-line-2); border-radius: 21px; }
+.dgc-talk .dgc-form textarea:focus-visible { outline: none; border-color: color-mix(in srgb, var(--dgc-accent) 70%, var(--c-line-2)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dgc-accent) 18%, transparent); }
+.dgc-talk .dgc-form .dgc-send { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0; color: #ffffff; background: linear-gradient(135deg, var(--dgc-user-a), var(--dgc-user-b)); border: 0; border-radius: 50%; box-shadow: 0 2px 10px rgba(91, 43, 181, 0.5); cursor: pointer; }
+.dgc-talk .dgc-form .dgc-send:disabled { color: #9a91ab; background: #2a2040; box-shadow: none; cursor: not-allowed; }
+.dgc-talk .dgc-form .dgc-send:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
 .dgc-talk .dgc-hint { margin: 0; font-size: 12px; }
 .dgc-talk .dgc-hint:empty { display: none; }
 
@@ -215,6 +348,8 @@
 /* Reduced motion from the OS: same as the app's own setting. */
 @media (prefers-reduced-motion: reduce) {
   .dgc-stage::after, .dgc-empty-frame, .dgc-dot-thinking, .dgc-embed .dgc-msg-goblin { animation: none; }
+  .dgc-talk .dgc-typing-bubble > i { animation: none; opacity: 0.75; }
 }
+.app.reduced .dgc-dot-thinking, .app.fx-calm .dgc-dot-thinking { animation: none; }
 /* The consent dialog is portalled to the app root; this wrapper only carries the .dgc-talk tokens and draws no box. */
 .dgc-talk.dgc-talk-portal { display: contents; }

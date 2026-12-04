@@ -10,7 +10,7 @@ marked NOT VERIFIED were read from source but not run in a real Kiro Crew host.
 | `ChatEmbedProps` | `website/src/app-sdk/ChatEmbed.tsx` L128-234; docs `docs/app-kit/api-reference.md` L349-363 | `slotKey`, `agent`, `placeholder`, `frameless`, `startAtBottom`, `onSend`, `aboveComposer`, `composerMaxHeight`, `hide`, `renderers` |
 | `onSend(message, meta)` | ChatEmbed.tsx L1131-1142, meta type L112-126 | Every typed follow-up goes through our handler, which posts `{message, slot, agent, meta: {sendId}}` to `/api/chat?ws=1` |
 | Built-in row renderers | `website/src/app-sdk/messageRenderers.tsx` L815-821 (`assistant`), L766-799 (`user`), `wrapper` L159 | Wrapped per api-reference "Restyling rows" (L366-415): `defaultMessageRenderers` + `resolveRenderer`, only `ctx.wrapper` is replaced |
-| `hide` | `chatEmbedHide.ts` L12-28; api-reference "Hiding parts" L417+ | `['header', 'attach', 'toolDetails', 'followUps']`. Stop and the queue strip stay mounted |
+| `hide` | `chatEmbedHide.ts` L12-28; api-reference "Hiding parts" L417+ | `['header', 'attach', 'toolDetails', 'followUps']`. Stop and the queue strip stay mounted and are styled |
 | `useChatLauncher().createChat` | `index.ts` L452-537; api-reference L133-159 | `{slotKey, agent, title, memoryMode: 'temporary'}`, only after consent |
 | `useAppApi().get/post` | `scopedApi.ts` L25-43; path matcher L187-202 | `"/api/chat"` also covers `/api/chat/slots/{key}` (segment prefix match), so no new permission |
 | `useTheme()` | `index.ts` L284-308 | Not needed: the token override below is unconditional, so the host mode does not matter |
@@ -37,51 +37,159 @@ types (L700), and `ChatLaunchMemoryMode` (L446). `ChatEmbedSendMeta` and `ChatMe
   treated as finished after three idle reads. If `status` is unavailable, the app cannot detect running and only
   disables its own chips while its own send is pending.
 
-## Dark text: root cause and fix
+## Scroll and composer problem: root cause (verified against the real ChatEmbed)
 
-- The host rows colour text with Tailwind token classes. The assistant bubble is `text-text` with no background
-  (`website/src/pages/chat/AssistantMessage.tsx` L816). The user bubble is `bg-card text-card-fg`
-  (`pages/chat/UserMessage.tsx` L794). The embed chrome uses `text-muted`, `bg-bg-elevated` and `border-border`.
-- `@theme inline` maps them to the runtime properties (`website/src/tailwind-theme.css` L79-135: `--color-text: var(--text)`
-  and so on). Their values are in `website/src/styles/design-tokens.css`: dark L244-252, light L270-278. They are
-  selected by `html[data-theme]` (`hooks/useTheme.tsx` L221-224). The app is mounted in the same document, with no
-  iframe or shadow DOM (`components/AppHost.tsx` L1-12), so these properties inherit into the app.
-- This app's stylesheet defines its own `--bg` (`src/ui/styles.css` L81) as near-black. With a light host theme, the
-  inherited `--text` is `#3f3f46`, which gives 1.93:1 on our `#07060b` and 1.78:1 on the panel.
-- Fix (`src/crew/talk.css`): the wrapper `.dgc-talk` redefines every host token the embed reads with dark values from
-  the app palette, and sets `color-scheme: dark`. Goblin rows set `--text` light inside the emerald bubble. User rows set
-  `--card`/`--card-fg` (and the accent tone tokens) to violet on the row wrapper. No global selector is used: every rule is
-  under `.dgc-*` and the Crew build adds `.dgcrew-root`.
-- The Crew root reset (`host-reset.css`) and the app's element rules (label, input, textarea, fieldset, code ...) would
-  also restyle the host's DOM. Inside `.dgc-embed`, those properties are set to `revert-layer`, which hands them back to
-  the host's own layered Tailwind styles. SVG paint and sizes are left alone.
-- Scrollbars inside the wrapper are thin and dark, with `scrollbar-color` for Chromium and Firefox and `::-webkit-scrollbar`
-  for Safari, and the tracks are transparent.
+Reported on a real Mac with Kiro Crew 0.14.1: the conversation was hard to scroll, the composer was only reachable by
+scrolling the outer app panel, and replies were large rectangular boxes.
+
+Root cause, measured in the real-embed harness (see "Verification") with the bundle from before this change:
+
+- talk.css set `margin, padding, border, background, display, min-height, ...: revert-layer` on everything inside
+  `.dgc-embed`, to undo the app's element rules and the Crew root reset for the host's DOM. The host's Tailwind
+  utilities are **unlayered** in v0.14.1 (`website/src/index.css`: `@tailwind utilities source(none)`, outside any
+  `@layer`). From an unlayered rule, `revert-layer` rolls back to the layered styles (preflight), so it also removed
+  every Tailwind utility it out-ranked. In the Crew build the selector is `.dgcrew-root :where(.dgc-embed) *`, specificity
+  (0,1,0) like a utility, and the app's style tag comes later, so it won.
+- Result: the embed root `flex flex-col h-full min-h-0 overflow-hidden` computed to `display: block`. The transcript
+  scroller (`.chat-container`, inline `flex: 1; overflow-y: auto`) was no longer a flex item, so it grew to its content
+  (2986px for 24 rows) and never scrolled. The root's `overflow: hidden` cut it off, and the composer textarea sat at
+  y=3658 in an 800px pane: unreachable. The rows lost their own spacing too, which left our bordered wrappers as the
+  only shape.
+- A second, smaller cause: `.dgc-talk` had `min-height: 420px` inside a panel body with `overflow: hidden`. Beside the
+  console at 1280x800 with the possession plate showing, the panel body is 444px tall and starts at y=433, so the chat
+  ended at y=869 in a pane that ends at y=848.
+
+## Fix
+
+- **Host DOM keeps the host's styles.** `vite.crew.config.ts` has a new PostCSS step, `embedGuardCss`. Every rule from
+  every app stylesheet except `src/crew/talk.css` (host-reset.css included) gets
+  `:not(:where(.dgc-embed *):not(:where(.dgc-above, .dgc-above *)))` on its subject, before any pseudo-element. This adds
+  no specificity and changes nothing outside the embed (browser-checks: 0 style differences on all 10 original tabs at
+  1280x800 and 900x800). `.dgc-above` is our own `aboveComposer` content, which keeps the app rules. The `revert-layer`
+  block is gone. talk.css is the only stylesheet that touches host DOM, through the hooks listed below.
+- **Definite height ending at the pane.** `src/crew/chatFit.ts` (`useChatFit`, used by TalkPanel) measures from the
+  chat's top to the bottom of the visible `.dgcrew-root` pane (or the window) minus the panel body's bottom padding, and
+  publishes `--dgc-fit` and `--dgc-solo`. It re-measures on window resize, on ResizeObserver changes of the pane, the panel
+  and the document, and on `.dgcrew-scroll` scroll, and removes everything on unmount. Minimum 240px.
+  - Beside the console (above 960px): the talk view's panel body is a flex column with `overflow: hidden`
+    (`.panel-body:has(> .view > .xview-talk)`, so other tabs are untouched), and `.dgc-talk` is `flex: 1; min-height: 0;
+    max-height: var(--dgc-fit)`. `min-height: 0` runs down the chain: panel body, `.view`, `.xview-talk`, `.dgc-talk`,
+    `.dgc-stage`, `.dgc-embed`, embed root.
+  - When the chat opens with less than 360px available (1024x700 with the possession plate and two notices: about
+    190px with the app scroller at its top), the hook scrolls `.dgcrew-scroll` once, on mount, just far enough to give
+    it 360px (or as far as it can). The console stays beside it, with its top scrolled off. It never scrolls again on
+    its own.
+  - One column (960px and below): `height: var(--dgc-solo)`, the pane height minus the panel head, so with the panel
+    scrolled to the pane top (App.tsx `go()` does this for a tab press when the window is 860px or narrower) the header
+    and the composer are both on screen.
+- **One scroll region.** The embed's `.chat-container`. Suggestions are one horizontally scrolling row, so they cannot
+  push the composer down. A short stage (CSS container queries on `.dgc-stage` and `.dgc-talk`) drops the big empty-state
+  avatar and the eyebrow and context label in the header. The host's row body (`.chat-message-body`, overflow hidden)
+  is set to `overflow: clip`: focus on a hover-row button had scrolled it sideways and cut bubbles at the left.
+- **Keyboard.** The scroller is tabIndex -1 in the SDK (`TranscriptScrollShell.tsx` L360). `useFocusableHistory`
+  (conversation.tsx) sets it to 0, watching the subtree because it mounts after the first read. PageUp/PageDown work.
+
+## Follow, jump and composer behaviour (read in source, checked in the harness)
+
+- `startAtBottom` sets `followOutput` and `initialPlacement: 'bottom'` on the virtualized list (ChatEmbed.tsx
+  L1450-1451) and mounts `JumpToBottomButton` (L1496-1499, `ChatScrollChrome.tsx`), visible when not at the bottom.
+  Harness: after a 700px wheel up, the position held through two polls and the pill appeared; clicking it returned to
+  the bottom. The pill is restyled via `[data-testid="jump-to-bottom"]`.
+- Enter sends, Shift+Enter is a new line, an IME commit Enter does neither (`useComposerDraft.ts` `submitOnEnter`
+  L474-490). The textarea grows to `composerMaxHeight` (L254-261); the app passes 120. Send is disabled with an empty
+  draft (`ComposerSend`, atoms.tsx L109). While our `onSend` promise is pending the editor is disabled (L1702) and a
+  second submit is ignored (L1197); the app's hold keeps that promise pending until the turn is idle.
+- Stop replaces Send while the embed sees `running` with an empty draft (L1286). Without the host push channel the
+  embed polls every 5 s when idle (`embedPollInterval` L424-432), so Stop can take up to 5 s to appear after a send.
+  The app's own status and typing dots come from its own send hold and slot polling, so they show at once.
+
+## SDK and DOM hooks the chat relies on
+
+SDK (documented): `ChatEmbed` props `slotKey`, `agent`, `placeholder` ("Message your goblin..."), `frameless`,
+`startAtBottom`, `composerMaxHeight` (120), `hide` (`header`, `attach`, `toolDetails`, `followUps`), `renderers`,
+`aboveComposer`, `onSend`; `defaultMessageRenderers` + `resolveRenderer`, wrapping `ctx.wrapper` only; `ctx.messages` and
+`ctx.index` for grouping.
+
+Footer: `replyShowsFooter`/`replyTurnStats` (`pages/chat/replyFooter.ts`) decide the footer from `meta.turn_stats` and the
+following rows, inside `renderAssistantBubble`, which is not exported; no renderer option or ctx field turns it off
+(`forceFooter` only forces it on). The documented `render(m, ctx)` receives the message, so the goblin renderer passes a
+copy with `meta.turn_stats` removed: the model, credits and duration line (`[data-testid="turn-stats"]`) is not drawn,
+and the same figures sit behind our own "Details" disclosure. The rest of the footer is the host's hover row
+(timestamp, Copy), which stays and is moved beside the bubble by CSS. The timestamp there uses the host's own formatter;
+`formatTs` itself is not exported in 0.14.1, so the group time labels use `toLocaleTimeString`.
+
+DOM hooks in talk.css (none uses Tailwind class names except where noted):
+
+| Hook | Source | Use |
+|---|---|---|
+| `.chat-container` | TranscriptScrollShell L362, "stable theming hook" | scroller focus ring, tabindex |
+| `.message-bubble` | AssistantMessage L816, UserMessage L794, "stable theming hook" | bubble shape and colour |
+| `[data-role="assistant"]`, `[data-role="user"]` | AssistantMessage L807, UserMessage L874 | hover row placement |
+| `[data-message-actions]` | UserMessage L1054 | user hover row |
+| reply hover row: `[data-role="assistant"] > div:not(.message-bubble):has(> button)` | AssistantMessage L948 | structural; no attribute exists |
+| `.chat-message-body`, `[data-chat-scope]` | ChatMessageList L404-406 | `overflow: clip` |
+| `[data-composer-editor]` | chat-core/composer/atoms.tsx L45 | pill field, row and wrapper found with `:has()` |
+| `button[aria-label="Send message"]` | ChatEmbed L1728 (English i18n string) | round send button |
+| `[data-testid^="stop-button"]` | components/chat-input/StopControls.tsx | round stop button |
+| `[data-testid="jump-to-bottom"]` | ChatScrollChrome L119 | jump pill |
+| `[data-testid="chat-footer"]` with `[role="status"][aria-label]` | pages/chat/ChatFooter.tsx L461, L500 | hidden only while our dots show |
+
+A host that renames these keeps working, unstyled: the layout depends only on the embed root, `.chat-container` and
+the app's own boxes.
+
+## Header, typing dots, menu, retry
+
+- Running signal: the embed exposes none. TalkPanel's own `thinking` (its send hold plus its slot poll,
+  `GET /api/chat/slots/{key}?limit=1`) drives the status line ("Listening" / "Goblin is thinking...") and the typing
+  dots. The dots sit above the composer and are a `role="status"` named "Goblin is thinking...". While they show
+  (`.dgc-talk[data-thinking]`), the host's plain Thinking row is hidden; its stop, stall and kill states stay. Once
+  reply text streams (`.dgc-msg-streaming`, set by our renderer on a streaming row with text) the dots step aside. They
+  are static under `prefers-reduced-motion`, `.app.reduced` and `.app.fx-calm`. A turn started outside this app (another
+  tab) shows the host's own row instead.
+- Chips fold into one "Suggestions" toggle (`aria-expanded`, `aria-controls`) once a chat exists, and fold again after a
+  suggestion is sent.
+- One menu button ("Conversation options", `aria-haspopup="menu"`) holds New conversation, Review shared info, Update
+  financial context and Sharing preferences. Focus moves to the first item, arrows/Home/End move, Escape and Tab close,
+  focus returns to the button (also after a dialog opened from it). A press outside closes it.
+- A failed suggestion shows "Retry", which sends the same question once. A failed typed message says it is back in the
+  box (the embed restores it, ChatEmbed.tsx L1099-1111).
+- Each personality has an accent (`data-personality` on `.dgc-talk`): Sarcastic Accountant `#ecd95c`, Chaotic Goblin
+  `#b6ff3b`, Passive-Aggressive Ghost `#9fe8ff`, Dramatic Victorian Demon `#ff8b9a`, Corporate Lich `#b9a3e8`.
+
+## Readability
+
+- The host rows colour text with Tailwind token classes (`text-text`, `bg-card text-card-fg`, `text-muted` ...), mapped
+  by `@theme inline` to runtime properties (`website/src/tailwind-theme.css` L79-135) whose values depend on
+  `html[data-theme]`. The app is in the same document, so they inherit. With a light host theme the inherited `--text`
+  (`#3f3f46`) gave 1.9:1 on the app's dark panel.
+- `.dgc-talk` redefines every host token the embed reads with dark values and sets `color-scheme: dark`. Goblin bubbles
+  set their own light text tokens; user bubbles repaint `--card`/`--card-fg` and the accent tone tokens.
 
 Measured contrast (WCAG relative luminance):
 
 | Pair | Ratio |
 |---|---|
-| Goblin text `#e6fbe9` on bubble `#0f2a1c` | 14.1:1 |
-| Goblin muted `#a7d4b3` on bubble | 9.3:1 |
-| Goblin links `#b6ff3b` on bubble | 12.7:1 |
-| User text `#f7f2ff` on violet `#4b2a8a` | 9.6:1 |
-| Transcript text `#ede8f5` on `#0e0b16` | 16.2:1 |
-| Transcript muted `#b9b0c9` on `#0e0b16` | 9.4:1 |
-| Composer text on `#1d1727` | 14.5:1 |
+| Goblin text `#efeaf7` on bubble `#231a33` / `#1c1529` | 14.0:1 / 15.0:1 |
+| Goblin muted `#b9b0c9` on `#1c1529` | 8.5:1 |
+| Accents on the goblin bubble (`#ecd95c`, `#9fe8ff`, `#ff8b9a`, `#b9a3e8`, `#b6ff3b`) | 7.4:1 or more |
+| User text `#ffffff` on `#7a3fe0` (lightest gradient stop) / `#5b2bb5` | 5.8:1 / 8.5:1 |
+| User links `#e3d6ff` on `#5b2bb5` | 6.2:1 |
+| Time labels and Details `#9a91ab` on `#0e0b16` | 6.5:1 |
 | Old: light-theme `--text` on our void | 1.9:1 (fails) |
 
-How the host actually paints the rows after this override is NOT VERIFIED in a live host. Pre-paint values were read
-from source.
+## Verification
 
-## Layout
+The REAL ChatEmbed was used. `scripts/fixtures/real-embed-harness/` builds the host's own `website/src/app-sdk`
+(shared-module registry, `AppApiProvider`, `ChatEmbed`, row renderers) and `website/src/index.css` from the v0.14.1 source
+(`npm ci`, then a 4 s Vite build), and loads `ui/dist/index.mjs` through the host's import map, as `AppHost` does.
+`npm run chat-layout-checks -- --harness=<dist>` mocks `/api/chat*` in memory with a 22-row synthetic fixture transcript (plus the rows each scenario sends)
+(every row says SYNTHETIC TEST FIXTURE; none is AI output) and checks 1280x800, 1024x700 and 390x844 panes plus reduced
+motion. Screenshots: `docs/screenshots/chat/`.
 
-- `src/ui/App.tsx` has one change: the extra-view wrapper gets `className={`xview xview-${x.id}`}`.
-- While the talk tab is open, `.panel-body:has(> .view > .xview-talk)` stops scrolling and becomes a flex column. The
-  chat is sized by flex, so it follows whatever height the panel or the Crew pane gives it. In one column (960px and
-  below), it gets `clamp(460px, 78vh, 760px)`, which the Crew build turns into pane units.
-- That leaves one message scroll region: the embed's own transcript (`TranscriptScrollShell`, `overflowY: auto`,
-  `overflowX: hidden`). The composer is the embed's own and sits at the bottom.
+NOT VERIFIED in a native Kiro Crew host: the dashboard shell around the pane (a 240px sidebar and 48px bar stand in),
+the Python gateway (slot reads, sends, push channel, real streaming), Safari/WebKit rendering (Chromium only; `:has()`,
+`overflow: clip` and container queries are supported in Safari 16+), a light host theme, touch devices, and the
+host's i18n in other languages (the send button hook uses the English label).
 
 ## Agent restrictions
 

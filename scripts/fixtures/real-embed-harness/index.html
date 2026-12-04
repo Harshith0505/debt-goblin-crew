@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-mode="dark">
+<head>
+<meta charset="utf-8" />
+<title>Kiro Crew 0.14.1 REAL ChatEmbed harness (synthetic fixtures)</title>
+<script type="importmap">{"imports":{"react":"/vendor/react.mjs","react/jsx-runtime":"/vendor/react-jsx-runtime.mjs","react/jsx-dev-runtime":"/vendor/react-jsx-runtime.mjs","react-dom":"/vendor/react-dom.mjs","react-dom/client":"/vendor/react-dom-client.mjs","lucide-react":"/vendor/lucide-react.mjs","@tanstack/react-query":"/vendor/tanstack-react-query.mjs","@kirocrew/app-sdk":"/vendor/kirocrew-app-sdk.mjs","@kirocrew/ui":"/vendor/kirocrew-ui.mjs"}}</script>
+<style>
+  html, body { margin: 0; height: 100%; }
+  .h-shell { display: flex; height: 100vh; overflow: hidden; }
+  .h-side { width: 240px; flex: none; padding: 12px; border-right: 1px solid var(--border); background: var(--bg-elevated); color: var(--muted); font-size: 12px; }
+  .h-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
+  .h-top { height: 48px; flex: none; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .h-pane { flex: 1 1 auto; min-height: 0; }
+</style>
+</head>
+<body class="bg-bg text-text">
+<div class="h-shell">
+  <aside class="h-side">Harness sidebar (240px). Real Kiro Crew 0.14.1 SDK modules and CSS, mock HTTP API, SYNTHETIC test fixtures.</aside>
+  <main class="h-main">
+    <div class="h-top">REAL ChatEmbed harness: website/src app-sdk + index.css built from v0.14.1 source</div>
+    <div id="app-pane" class="h-pane"></div>
+  </main>
+</div>
+<script type="module" src="./main.tsx"></script>
+</body>
+</html>

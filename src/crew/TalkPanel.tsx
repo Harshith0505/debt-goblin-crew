@@ -6,7 +6,8 @@ import { useFocusTrap } from '../ui/useFocusTrap';
 import type { ViewProps } from '../ui/Views';
 import { buildAgentContext, buildChatMessage, contextualPrompts, DEFAULT_CONTEXT_OPTIONS, serializeContext, summarizeContext } from './context';
 import type { ContextOptions, ContextSummary } from './context';
-import { GoblinAvatar } from './conversation';
+import { useChatFit } from './chatFit';
+import { GoblinAvatar, PLACEHOLDER } from './conversation';
 import type { GoblinLook, SendMeta } from './conversation';
 import type { Conversation } from './sdk';
 import { defaultKv, hashText, loadTalkMemory, saveTalkMemory } from './slot';
@@ -30,10 +31,36 @@ export const FOLLOW_UP_ERROR = 'The question could not be sent. Try again in a m
 export const STALE_TEXT = 'Your numbers changed since the goblin last saw them. Questions are paused until you share the update.';
 export const RUNNING_TEXT = 'The goblin is still answering. Your text is back in the box: send it when the reply has finished.';
 export const SHARED_LABEL = 'Financial summary shared with your permission';
+export const TYPED_ERROR = 'Your message did not reach the goblin. It is back in the box: press Enter to try again.';
+export const THINKING_LABEL = 'Goblin is thinking...';
+
+/** Three dots in a goblin bubble while a turn this app started runs and no reply text has arrived yet. Static under reduced motion and calm mode (talk.css). */
+export function TypingDots() {
+  return (
+    <div className="dgc-typing" role="status" aria-label={THINKING_LABEL}>
+      <span className="dgc-typing-bubble" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+    </div>
+  );
+}
+
+/** The circular send arrow, drawn inline so the bundle needs no icon set. */
+function UpArrow() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d="M8 13V3.5M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 type Status = { kind: 'idle' } | { kind: 'starting' } | { kind: 'drafted' } | { kind: 'error'; text: string };
 type DialogKind = 'start' | 'update' | 'prefs' | 'review';
 type Blocked = null | 'stale' | 'running';
+/** A failed follow-up: a chip (Retry sends the same text again) or a typed message (the embed hands it back to the composer). */
+type FollowUpError = null | { kind: 'chip'; text: string } | { kind: 'typed' };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** How long one turn may keep the composer locked before the panel gives up waiting for the host to report idle. */
@@ -221,13 +248,17 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
   const [busy, setBusyState] = useState(false);
   const [running, setRunningState] = useState(false);
   const [blocked, setBlocked] = useState<Blocked>(null);
-  const [followUpError, setFollowUpError] = useState(false);
+  const [followUpError, setFollowUpError] = useState<FollowUpError>(null);
+  const [chipsOpen, setChipsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [gone, setGone] = useState(false);
   /** A slot created by a start whose first send failed, reused by the retry so no empty chat is left behind. */
   const pendingSlot = useRef<string | null>(null);
   const lastQuestion = useRef('');
   const id = useId();
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useChatFit(rootRef);
 
   const ctx = useMemo(() => buildAgentContext(state, d, opts), [state, d, opts]);
   const ctxHash = useMemo(() => hashText(serializeContext(ctx)), [ctx]);
@@ -312,7 +343,7 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
     setSharedHash(null);
     setRunning(false);
     setBlocked(null);
-    setFollowUpError(false);
+    setFollowUpError(null);
     setStatus({ kind: 'idle' });
     setMenuOpen(false);
     remember(null, null, opts);
@@ -385,8 +416,13 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
         throw new Error('turn running');
       }
       setBlocked(null);
-      setFollowUpError(false);
-      await deliver(s.slotKey, text, meta?.sendId);
+      setFollowUpError(null);
+      try {
+        await deliver(s.slotKey, text, meta?.sendId);
+      } catch (e) {
+        if (alive.current) setFollowUpError({ kind: 'typed' });
+        throw e;
+      }
     },
     [deliver],
   );
@@ -394,7 +430,10 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
   const openDialog = (kind: DialogKind, question = '') => {
     setMenuOpen(false);
     // Switching from one dialog to another keeps the control that opened the first, so focus returns there.
-    setDialog((cur) => ({ kind, question, opener: cur?.opener ?? (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null) }));
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    // A menu item unmounts with its menu, so focus goes back to the menu button instead.
+    const opener = active && menuRef.current?.contains(active) ? menuBtnRef.current : active;
+    setDialog((cur) => ({ kind, question, opener: cur?.opener ?? opener }));
   };
   const closeDialog = () => setDialog(null);
 
@@ -415,9 +454,10 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
       setBlocked('running');
       return;
     }
-    setFollowUpError(false);
+    setFollowUpError(null);
+    setChipsOpen(false);
     deliver(slotKey!, q).catch(() => {
-      if (alive.current) setFollowUpError(true);
+      if (alive.current) setFollowUpError({ kind: 'chip', text: q });
     });
   };
 
@@ -455,7 +495,7 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
       setSharedHash(hash);
       remember(key, hash, shareOpts);
       setBlocked(null);
-      setFollowUpError(false);
+      setFollowUpError(null);
       setDraft('');
       setStatus({ kind: 'idle' });
       setBusy(false);
@@ -482,16 +522,60 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
   };
 
   const dot = unavailable ? 'off' : status.kind === 'error' || followUpError ? 'error' : thinking ? 'thinking' : 'idle';
-  const dotLabel = { off: 'Unavailable', error: 'Having trouble', thinking: 'Thinking...', idle: inChat ? 'Listening' : 'Waiting for your question' }[dot];
+  const dotLabel = { off: 'Unavailable', error: 'Having trouble', thinking: THINKING_LABEL, idle: inChat ? 'Listening' : 'Waiting for your question' }[dot];
   const chipsDisabled = unavailable || empty || thinking || stale;
+  /** Once the conversation has messages the chips fold into one "Suggestions" toggle. */
+  const chipsCollapsible = inChat;
+  const chipsShown = !chipsCollapsible || chipsOpen;
+
+  const closeMenu = (refocus: boolean) => {
+    setMenuOpen(false);
+    if (refocus) menuBtnRef.current?.focus();
+  };
+  // Opening the menu moves focus to its first item; a click outside closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !menuBtnRef.current?.contains(t)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [menuOpen]);
+  const menuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      e.preventDefault();
+      closeMenu(true);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = items.length;
+      if (n) items[(at + (e.key === 'ArrowDown' ? 1 : n - 1) + n) % n].focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      items[e.key === 'Home' ? 0 : items.length - 1]?.focus();
+    } else if (e.key === 'Tab') closeMenu(false);
+  };
 
   const chipRow = (
-    <div className="dgc-chips" role="group" aria-label="Suggested questions">
-      {chips.map((p) => (
-        <button key={p} type="button" className="dgc-chip" disabled={chipsDisabled} onClick={() => ask(p)}>
-          {p}
+    <div className="dgc-suggest">
+      {chipsCollapsible && (
+        <button type="button" className="dgc-suggest-toggle" aria-expanded={chipsOpen} aria-controls={`${id}-chips`} onClick={() => setChipsOpen((o) => !o)}>
+          <span aria-hidden="true">{'\u2728'}</span> Suggestions
         </button>
-      ))}
+      )}
+      {chipsShown && (
+        <div id={`${id}-chips`} className="dgc-chips" role="group" aria-label="Suggested questions">
+          {chips.map((p) => (
+            <button key={p} type="button" className="dgc-chip" disabled={chipsDisabled} onClick={() => ask(p)}>
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -502,9 +586,17 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
           {RUNNING_TEXT}
         </p>
       )}
-      {followUpError && (
+      {followUpError?.kind === 'chip' && (
+        <div className="dgcrew-alert dgc-note" role="alert">
+          <span>{FOLLOW_UP_ERROR}</span>
+          <button type="button" className="dgc-retry" disabled={thinking || stale} onClick={() => ask(followUpError.text)}>
+            Retry
+          </button>
+        </div>
+      )}
+      {followUpError?.kind === 'typed' && (
         <p className="dgcrew-alert dgc-note" role="alert">
-          {FOLLOW_UP_ERROR}
+          {TYPED_ERROR}
         </p>
       )}
     </>
@@ -515,15 +607,15 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
   const portalHost = rootRef.current?.closest('.app') ?? null;
 
   return (
-    <div className="dgc-talk" ref={rootRef}>
+    <div className="dgc-talk" ref={rootRef} data-personality={state.pet.personality} data-chat={inChat ? 'open' : 'none'} data-thinking={thinking ? '' : undefined}>
       <header className="dgc-head">
         <span className="dgc-head-frame" aria-hidden="true">
           <GoblinAvatar look={look} scale={2} className="dgc-head-avatar" />
         </span>
         <div className="dgc-head-text">
-          <h2 className="dgc-title">Goblin Confessional</h2>
+          <p className="dgc-eyebrow">Goblin Confessional</p>
+          <h2 className="dgc-title">{personality}</h2>
           <p className="dgc-sub">
-            <span className="dgc-name">{personality}</span>
             <span className={`dgc-dot dgc-dot-${dot}`} aria-hidden="true" />
             <span className="dgc-state" aria-live="polite">
               {dotLabel}
@@ -531,24 +623,40 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
           </p>
         </div>
         {inChat && (
-          <div className="dgc-ctx" onKeyDown={(e) => e.key === 'Escape' && menuOpen && (e.stopPropagation(), setMenuOpen(false))}>
-            <span className={`dgc-ctx-label ${stale ? 'stale' : ''}`}>{stale ? 'Numbers changed since you shared' : SHARED_LABEL}</span>
-            <button type="button" className="dgc-ctx-btn" aria-expanded={menuOpen} aria-controls={`${id}-menu`} onClick={() => setMenuOpen((o) => !o)}>
-              Sharing
+          <div className="dgc-ctx">
+            <span className={`dgc-ctx-label ${stale ? 'stale' : ''}`} title={stale ? 'Numbers changed since you shared' : SHARED_LABEL}>
+              {stale ? 'Numbers changed since you shared' : SHARED_LABEL}
+            </span>
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="dgc-menu-btn"
+              aria-label="Conversation options"
+              title="Conversation options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-controls={`${id}-menu`}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                <circle cx="3" cy="8" r="1.6" fill="currentColor" />
+                <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+                <circle cx="13" cy="8" r="1.6" fill="currentColor" />
+              </svg>
             </button>
             {menuOpen && (
-              <div id={`${id}-menu`} className="dgc-ctx-menu">
-                <button type="button" onClick={() => openDialog('review')}>
+              <div id={`${id}-menu`} ref={menuRef} className="dgc-ctx-menu" role="menu" aria-label="Conversation options" onKeyDown={menuKey}>
+                <button type="button" role="menuitem" onClick={forget}>
+                  New conversation
+                </button>
+                <button type="button" role="menuitem" onClick={() => openDialog('review')}>
                   Review shared info
                 </button>
-                <button type="button" disabled={thinking} onClick={() => openDialog('update')}>
+                <button type="button" role="menuitem" disabled={thinking} onClick={() => openDialog('update')}>
                   Update financial context
                 </button>
-                <button type="button" disabled={thinking} onClick={() => openDialog('prefs')}>
-                  Change sharing preferences
-                </button>
-                <button type="button" onClick={forget}>
-                  New conversation
+                <button type="button" role="menuitem" disabled={thinking} onClick={() => openDialog('prefs')}>
+                  Sharing preferences
                 </button>
               </div>
             )}
@@ -589,6 +697,7 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
             onSend={onSend}
             aboveComposer={
               <div className="dgc-above">
+                {thinking && <TypingDots />}
                 {notices}
                 {chipRow}
               </div>
@@ -607,6 +716,7 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
                   : `Ask your ${personality} about this period's numbers. Before anything is sent you will see exactly what is shared, and nothing leaves until you agree.`}
               </p>
               <p className="dgc-ctx-label">Nothing shared yet</p>
+              {status.kind === 'starting' && <TypingDots />}
             </div>
             <div className="dgc-composer">
               {notices}
@@ -615,9 +725,9 @@ export function TalkPanel({ state, d, agent, storage, pollMs = 1500 }: ViewProps
                 <label htmlFor={`${id}-q`} className="sr-only">
                   Your question for the goblin
                 </label>
-                <textarea id={`${id}-q`} rows={1} maxLength={500} value={draft} placeholder="Confess a question..." disabled={unavailable || empty || thinking} onChange={(e) => setDraft(e.target.value)} onKeyDown={draftKey} />
-                <button type="submit" className="btn dgc-send" disabled={unavailable || empty || thinking || !draft.trim()}>
-                  Ask
+                <textarea id={`${id}-q`} rows={1} maxLength={500} value={draft} placeholder={PLACEHOLDER} disabled={unavailable || empty || thinking} onChange={(e) => setDraft(e.target.value)} onKeyDown={draftKey} />
+                <button type="submit" className="dgc-send" aria-label="Ask" title="Ask" disabled={unavailable || empty || thinking || !draft.trim()}>
+                  <UpArrow />
                 </button>
               </form>
               {!conversation && agent.launcher && <p className="small dgc-hint">This host cannot show the chat here, so asking opens Kiro Crew's chat page with an unsent draft.</p>}
