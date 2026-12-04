@@ -12,6 +12,43 @@ declare module '@kirocrew/app-sdk' {
     autoSend?: boolean;
     memoryMode?: 'persistent' | 'incognito' | 'temporary';
   }
-  export function useChatLauncher(): { openChat: (options: OpenChatOptions) => unknown };
+  export interface ChatCreateOptions {
+    slotKey: string;
+    agent: string;
+    title?: string;
+    memoryMode?: 'persistent' | 'incognito' | 'temporary';
+  }
+  export function useChatLauncher(): { openChat: (options: OpenChatOptions) => unknown; createChat?: (options: ChatCreateOptions) => Promise<string> };
+  export interface AppApi {
+    post<T = unknown>(path: string, body?: unknown, init?: RequestInit): Promise<T>;
+  }
+  export function useAppApi(): AppApi;
+  export type ChatEmbedHideKey = 'header' | 'attach' | 'stop' | 'queue' | 'toolDetails' | 'followUps';
+  export interface ChatMessage {
+    role: string;
+    content: string;
+    ts?: string;
+    meta?: Record<string, unknown>;
+  }
+  export interface MessageRenderContext {
+    wrapper: (children: import('react').ReactNode, isUser?: boolean) => import('react').ReactNode;
+  }
+  export interface MessageRenderer {
+    id: string;
+    roles: readonly string[];
+    match?: (m: ChatMessage) => boolean;
+    render: (m: ChatMessage, ctx: MessageRenderContext) => import('react').ReactNode;
+  }
+  export interface ChatEmbedProps {
+    slotKey: string;
+    agent?: string;
+    placeholder?: string;
+    startAtBottom?: boolean;
+    aboveComposer?: import('react').ReactNode;
+    composerMaxHeight?: number;
+    hide?: readonly ChatEmbedHideKey[];
+    renderers?: readonly MessageRenderer[];
+  }
+  export function ChatEmbed(props: ChatEmbedProps): import('react').ReactElement | null;
   export function useAppInfo(): { name?: string; version?: string; active?: boolean };
 }

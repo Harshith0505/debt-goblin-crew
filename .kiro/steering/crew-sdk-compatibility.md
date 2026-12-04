@@ -37,6 +37,7 @@ Facts are now also checked against the tag `v0.14.1` (commit `1a3278d9045a19f612
 ## Storage, chat, scheduling
 
 - Storage: app-scoped data directory `<data home>/apps/<name>/data/`, preserved across updates. Python client: `get_app_data_dir()`, `get_app_config()`, `set_app_config()`. Config route `/api/apps/<name>/config`. A dashboard page can also use browser storage, which is what the original app does.
+- Embedded conversation (this app): `ChatEmbed` needs `permissions.api` `/api/chat`. `useChatLauncher().createChat({ slotKey, agent, title })` needs `permissions.chatLaunch` (`keyPrefix`, `agents` listing the app's own agent `name`). The first message goes through `api.post('/api/chat?ws=1', { message, slot, agent })`. `ChatEmbed` has no prop to block its composer. Feature-detect `createChat`, `ChatEmbed` and `useAppApi` through the namespace import and fall back to `openChat`. Runtime NOT VERIFIED.
 - Chat: `useChatLauncher().openChat({ message, agent, autoSend })`, `ChatEmbed` on a slot key `<app-name>-<entity>`, or `POST /api/chat?ws=1` with a named slot for background work. Slot routes: `/api/chat/slots`, `/api/chat/slots/{slot}`.
 - Scheduling: manifest `crons` entries (`name`, `every` seconds, `message`, `agent`) and `permissions.cron: true`. A model-turn job must name one of the app's own agents.
 

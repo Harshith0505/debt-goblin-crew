@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { AGENT_NAME, newSlotKey, SLOT_PREFIX } from './slot';
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('app.json'));
@@ -24,7 +25,12 @@ describe('app.json', () => {
 
   it('asks for no permissions it does not use', () => {
     const p = manifest.permissions;
-    expect(p.api).toEqual([]);
+    expect(p.api).toEqual(['/api/chat']);
+    expect(p.chatLaunch).toEqual({ keyPrefix: SLOT_PREFIX, agents: [AGENT_NAME], memoryModes: ['persistent'] });
+    expect(p.chatLaunch.agents).toContain(JSON.parse(read(manifest.agents[0])).name);
+    expect(newSlotKey().startsWith(p.chatLaunch.keyPrefix)).toBe(true);
+    expect(newSlotKey()).toMatch(/^debt-goblin-[a-z0-9]{8}$/);
+    expect(newSlotKey()).not.toBe(newSlotKey());
     expect(p.network).toBe(false);
     expect(p.cron).toBe(false);
     expect(manifest.crons).toBeUndefined();

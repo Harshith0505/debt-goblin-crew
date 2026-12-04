@@ -19,9 +19,9 @@ Debt Goblin is a local-first spending game. You load a ledger (fictional demo da
 ## Native Crew functionality
 
 - A root `app.json`, an installable page at `/apps/debt-goblin`, a committed UI bundle, a Crew agent (`agents/debt-goblin.json`) and a skill (`skills/debt-goblin-finance/SKILL.md`).
-- **Talk to Your Goblin**: shows the exact message that would be shared, discloses provider processing, requires explicit consent, then opens a draft in Crew chat through the SDK. Suggested prompts, and a clear message when the agent is unavailable.
+- **Talk to Your Goblin**: shows the exact message that would be shared, discloses provider processing, requires explicit consent, then starts an in-page conversation with the Debt Goblin agent through the SDK (`createChat` and `ChatEmbed`), with a plain-language summary by default and the exact message in an Advanced section. Suggested questions, follow-ups in the same chat, and a clear message when the agent is unavailable. Runtime in Kiro Crew is NOT VERIFIED.
 - **Haunting Reports**: a Markdown report in the creature's voice, built on the device from engine outputs, with copy and download.
-- No permissions requested, namespaced storage (`dgcrew:v1`), scoped CSS.
+- Least-privilege permissions (`api` `/api/chat`, `chatLaunch` for the `debt-goblin` agent only), namespaced storage (`dgcrew:v1`), scoped CSS.
 
 How much of this works inside the real Crew host is NOT VERIFIED (see below).
 
@@ -64,7 +64,7 @@ Limitations: camera hand tracking is expected to fall back in Crew because Media
 
 ## Devpost bonus-prize answer (copy-ready)
 
-> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from spending, with an optional agent. The part I care about is that the agent never sees a ledger. Talk to Your Goblin shows the exact message first, needs explicit consent, and sends only aggregated numbers the engine already calculated, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. The agent is configured with only the `@kirocrew-core` tool set and instructed to be read-only (host enforcement of that is not verified), and the app gives it no route to the data. Haunting Reports are generated on the device and exported as Markdown. The app ships an app.json, a committed UI bundle, an agent, a skill, and no requested permissions. I used Kiro to read the Crew SDK, write specs and steering, and build and test it: 499 tests pass, plus builds and browser checks. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose, and I could not run it inside Kiro Crew in my build environment, so runtime behaviour is unverified. I provide exact install and verification steps for a Mac. I make no claims about users or financial outcomes.
+> I built Debt Goblin as a Kiro Crew app: a pixel creature that mutates from spending, with an optional agent. The part I care about is that the agent never sees a ledger. Talk to Your Goblin shows the exact message first, needs explicit consent, and sends only aggregated numbers the engine already calculated, labelled as calculated or hypothetical. Transaction descriptions are never included, so an imported CSV cannot inject instructions. The agent is configured with only the `@kirocrew-core` tool set and instructed to be read-only (host enforcement of that is not verified), and the app gives it no route to the data. Haunting Reports are generated on the device and exported as Markdown. The app ships an app.json, a committed UI bundle, an agent, a skill, and only the chat permissions it uses. I used Kiro to read the Crew SDK, write specs and steering, and build and test it: 517 tests pass, plus builds and browser checks. Honest limits: the app is derived from my earlier Debt Goblin web app, which I disclose, and I could not run it inside Kiro Crew in my build environment, so runtime behaviour is unverified. I provide exact install and verification steps for a Mac. I make no claims about users or financial outcomes.
 
 ## Short demo script
 

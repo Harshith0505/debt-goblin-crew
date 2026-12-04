@@ -1,6 +1,6 @@
 # Crew architecture notes
 
-Status: research notes from feature FEAT-001. The Crew app itself is built in later features. Official facts are cited from the KiroCrew repository at commit `357d1365b900b6eede10117c40c600fdf687e43e` (`docs/app-kit/getting-started.md`, `manifest-reference.md`, `api-reference.md`, `publishing-guide.md`, and `skills/kirocrew-app-dev/SKILL.md`). The same facts, in a checklist form for agents, are in `.kiro/steering/crew-sdk-compatibility.md`.
+Status: research notes from feature FEAT-001, extended for the embedded conversation. The Crew app itself is built in later features. Official facts are cited from the KiroCrew repository at commit `357d1365b900b6eede10117c40c600fdf687e43e` (`docs/app-kit/getting-started.md`, `manifest-reference.md`, `api-reference.md`, `publishing-guide.md`, and `skills/kirocrew-app-dev/SKILL.md`). The same facts, in a checklist form for agents, are in `.kiro/steering/crew-sdk-compatibility.md`.
 
 ## Sources and research caveats
 
@@ -33,7 +33,7 @@ The existing Vite app in `src/` becomes the page component. Its state stays in b
 
 ## Talk to Your Goblin
 
-Use `ChatEmbed` with a slot key `debt-goblin-<id>` and the app's own agent. Needs `permissions.api` entries `/api/chat` and `/api/chat/*`. The agent receives only a consented, redacted summary that the page composes (no raw ledger rows).
+Use `ChatEmbed` with a slot key `debt-goblin-<id>` and the app's own agent (see Embedded conversation). Needs `permissions.api` `/api/chat`. The agent receives only a consented, redacted summary that the page composes (no raw ledger rows).
 
 ## Haunting Reports
 
@@ -61,7 +61,7 @@ Built from the facts above. Nothing in this section was run inside a Crew host: 
 
 | Piece | Where |
 | --- | --- |
-| Manifest | `app.json` (`name` debt-goblin, `iconPath`, `ui.entry` `dist/index.mjs` relative to `ui/`, one page at `/apps/debt-goblin`, sidebar section Apps, `minKiroCrewVersion` 0.14.1, an empty `permissions.api`, `network`, `storage` and `cron` all off) |
+| Manifest | `app.json` (`name` debt-goblin, `iconPath`, `ui.entry` `dist/index.mjs` relative to `ui/`, one page at `/apps/debt-goblin`, sidebar section Apps, `minKiroCrewVersion` 0.14.1, `permissions.api` `['/api/chat']`, `permissions.chatLaunch` for the `debt-goblin-` key prefix and the `debt-goblin` agent, `network`, `storage` and `cron` all off) |
 | Page | `src/crew/index.tsx` default export. It wraps the existing `App` in `.dgcrew-root` and adds two tabs through the `extraViews` prop |
 | Build | `npm run build:crew` (`vite.crew.config.ts`) writes the committed single-file bundle `ui/dist/index.mjs`. `npm run build` runs the standalone build and then this one, so the installer's `npm install && npm run build` leaves both fresh |
 | Externals | `@kirocrew/app-sdk`, `@kirocrew/app-sdk/ui`, `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `lucide-react`, `@tanstack/react-query`. Checked by `src/crew/package.test.ts` |
@@ -69,15 +69,32 @@ Built from the facts above. Nothing in this section was run inside a Crew host: 
 | Storage | Browser `localStorage` under `dgcrew:v1` (lock `dgcrew:v1:reset-lock`). The standalone key `debt-goblin:v1` is never read or written by the Crew page. The `storage` event listener filters on the active key |
 | Listeners | The original app's `window` and `document` listeners are registered in effects with matching cleanup. The Crew layer adds none |
 | Agent | `agents/debt-goblin.json` and `skills/debt-goblin-finance/SKILL.md` |
-| Chat | `useChatLauncher().openChat({ message, agent: 'debt-goblin', autoSend: false })`, feature-detected through a namespace import (`src/crew/sdk.ts`). It needs no `permissions.api` entry |
+| Chat | In-page conversation: `useChatLauncher().createChat`, `useAppApi().post('/api/chat?ws=1')` and `ChatEmbed`, all feature-detected through a namespace import (`src/crew/sdk.ts`). Fallback: `openChat` draft. See "Embedded conversation (v0.14.1)" |
 | Context | `src/crew/context.ts` |
 | Haunting Reports | `src/crew/report.ts`, `src/crew/ReportPanel.tsx` |
 
 ### Talk to Your Goblin
 
-The panel shows the exact message, the disclosure, and a consent box tied to that exact text. Changing the question or a section withdraws consent. Only then does the button call `openChat`, and the message stays an unsent draft until the person presses send in the chat. The context holds integer-cent figures copied from `buildContext`, `detectMutations` and `whatIfMany`. It never holds merchants, descriptions, purchase dates, locations, the creature's name or transaction ids. Imported descriptions are not sent at all. Free text that can still reach it (custom category names, engine sentences) passes `sanitizeText`. The agent skill and prompt tell the model to treat the block as data and to separate `calculated` from `hypothetical`.
+The panel shows a compact, human-readable summary (mood, health, budget pace, net spend, top categories, active mutations, and a separate block labelled as hypothetical savings that are not money saved). The exact outgoing message sits in a collapsed "Advanced" section. Consent is bound to that exact text, so changing the question, a context section or the ledger withdraws it. The context holds integer-cent figures copied from `buildContext`, `detectMutations` and `whatIfMany`. It never holds merchants, descriptions, purchase dates, locations, the creature's name or transaction ids. Imported descriptions are not sent at all. Free text that can still reach it (custom category names, engine sentences) passes `sanitizeText`. The agent skill and prompt tell the model to explain only values present in the shared calculated block and to separate `calculated` from `hypothetical`.
 
-When the SDK has no chat launcher, or the page is not the active one, the panel shows a fixed error and everything else keeps working. A failed launch shows a fixed message that does not echo the draft.
+When the SDK lacks `createChat`, `ChatEmbed` or `useAppApi`, the panel falls back to the labelled `openChat` draft flow. When there is no chat launcher at all, or the page is not the active one, it shows a fixed error and everything else keeps working. A failed launch shows a fixed message that does not echo the message.
+
+### Embedded conversation (v0.14.1)
+
+Sources are files in the v0.14.1 tree at `/projects/sandbox/KiroCrew-v0.14.1` (tag commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`). Nothing below was run in a Kiro Crew host: runtime is NOT VERIFIED.
+
+1. Embedded chat is officially supported. `@kirocrew/app-sdk` exports `ChatEmbed`, `useChatLauncher` (with `createChat`), `useAppApi`, `MessageRenderer` and `defaultMessageRenderers` (`website/src/app-sdk/index.ts`, `ChatEmbed.tsx`, `messageRenderers.tsx`; docs in `docs/app-kit/api-reference.md`).
+2. Flow: the user consents, the app calls `createChat({ slotKey, agent: 'debt-goblin', title })`, posts the first message with `api.post('/api/chat?ws=1', { message, slot, agent })`, then mounts `ChatEmbed` on the same slot key. The slot key is `debt-goblin-` plus a short `[a-z0-9]` id, new for each conversation (`src/crew/slot.ts`).
+3. How the correct agent is selected: `createChat` checks that `agent` is listed in the manifest's `permissions.chatLaunch.agents` and that the slot key starts with `chatLaunch.keyPrefix` (`src/kiro_crew/dashboard/app_chat_launch.py`, `_shape_reason`). The agent is bound to the slot when it is created, and the embed and the POST both name the same agent. `chatLaunch.agents` must hold the `name` of an agent the app declares, here `debt-goblin` from `agents/debt-goblin.json`. `src/crew/package.test.ts` asserts that the two match. Whether the host registers that agent under that exact name is NOT VERIFIED.
+4. Why the old `openChat` path looked like a coding workspace: `openChat` writes `window.__mc_chat_launch` and navigates to the routed `/chat?new=1` page. `website/src/pages/chat/page/launchIntake.ts` claims it, and applies `agent` only through `setPendingAgent` when no slot key is given. The user therefore landed in the full Chat page with the raw message in the composer, and the agent choice was not visible there.
+5. Wire: `/api/chat?ws=1` returns a JSON receipt, while the plain endpoint answers with SSE. This matches `website/src/app-sdk/appSendWire.ts`. That helper is not exported, so the app posts directly. `permissions.api` `['/api/chat']` serves both this POST and the `ChatEmbed` slot routes.
+6. Rendering: a module-level `MessageRenderer` with its own id `debt-goblin-context-user` claims only user rows that hold the `debt-goblin-context` fence and draws the question plus a "shared a summary" chip through `ctx.wrapper`. Reusing the id `user` would replace the built-in row for every message, so it is not used. Other rows use the defaults. Suggested follow-up questions go in the `aboveComposer` slot.
+7. Stale-context limitation: `ChatEmbed` has no prop to block or disable its composer (props: `slotKey`, `agent`, `placeholder`, `frameless`, `startAtBottom`, `onSend`, `aboveComposer`, `composerMaxHeight`, `hide`, `renderers`, `proseFences`). When the numbers change after sharing, the app disables its own suggestion chips, shows a "Your numbers changed" banner, and offers "Share updated summary" (a new consented context message in the same slot). Text typed straight into the embed composer is still answered from the older summary. The banner says so. This cannot be enforced by the app.
+8. The conversation is a normal Kiro Crew chat. It stays in Kiro Crew history after the ledger is deleted, and the panel says so.
+
+### Manifest validation
+
+The 0.14.1 Python manifest validator could not run for the new `permissions.chatLaunch` block: importing the package in the sandbox's Python 3.11 fails with a dataclass error (`mappingproxy`). The key prefix and agent rules were checked by reading `app_chat_launch.py` and `manifest-reference.md`, and `src/crew/package.test.ts` checks the shape. Validation by the real 0.14.1 validator is NOT VERIFIED for this change. The earlier validator pass (`[]`) covered the manifest before `chatLaunch` and `api` were added.
 
 ### Read-only claim, stated precisely
 
@@ -103,8 +120,16 @@ Audited against the tag `v0.14.1` (commit `1a3278d9045a19f6122caecc93103fae1cb0d
 | --- | --- | --- | --- |
 | Manifest schema and validator | `name`, `version`, `displayName`, `description`, `author`, `license`, `iconPath`, `tags`, `highlights`, `links`, `agents`, `skills`, `ui` | `src/kiro_crew/apps/manifest.py` (validator run, no errors); `src/kiro_crew/apps/store_links.py` (`links` must be a list of `{label, url}`, max 6; the app previously used an object, now fixed); `docs/app-kit/manifest-reference.md` | VERIFIED FROM SOURCE |
 | Minimum-version field | `minKiroCrewVersion` `0.14.1` | `src/kiro_crew/apps/version.py` `check_min_version` returns ok for 0.14.1 and refuses a higher minimum | VERIFIED FROM SOURCE |
-| Permission scopes | `api`, `events` empty; `network`, `storage`, `cron` false | `src/kiro_crew/apps/manifest.py`; no scope needed because the app calls no gateway API | VERIFIED FROM SOURCE |
-| SDK exports | `useChatLauncher().openChat({ message, agent, autoSend: false })`, `useAppInfo` | `website/src/app-sdk/index.ts`, `website/src/app-sdk/scopedApi.ts`, `website/src/pages/chat/page/launchIntake.ts` (`autoSend: false` stages an unsent draft; `agent` applies to new sessions) | VERIFIED FROM SOURCE |
+| Permission scopes | `api` `['/api/chat']`; `events` empty; `network`, `storage`, `cron` false | `src/kiro_crew/apps/manifest.py`, `docs/app-kit/manifest-reference.md`. The `/api/chat` scope is needed by `ChatEmbed` and the first send | VERIFIED FROM SOURCE (validator not re-run, see Manifest validation) |
+| SDK exports (fallback) | `useChatLauncher().openChat({ message, agent, autoSend: false })`, `useAppInfo` | `website/src/app-sdk/index.ts`, `website/src/app-sdk/scopedApi.ts`, `website/src/pages/chat/page/launchIntake.ts` (`autoSend: false` stages an unsent draft; `agent` applies to new sessions) | VERIFIED FROM SOURCE |
+| `ChatEmbed` | in-page chat surface on a slot key, props `slotKey`, `agent`, `placeholder`, `startAtBottom`, `composerMaxHeight`, `hide`, `renderers`, `aboveComposer` | `website/src/app-sdk/ChatEmbed.tsx`, `website/src/app-sdk/index.ts`, `docs/app-kit/api-reference.md` (Embedded Chat) | VERIFIED FROM SOURCE. Look and behaviour in a host NOT VERIFIED |
+| `createChat` | `useChatLauncher().createChat({ slotKey, agent, title, memoryMode })`, no navigation | `website/src/app-sdk/index.ts`, `src/kiro_crew/dashboard/app_chat_launch.py` | VERIFIED FROM SOURCE. Live call NOT VERIFIED |
+| `permissions.chatLaunch` | `keyPrefix` `debt-goblin-`, `agents` `['debt-goblin']`, `memoryModes` `['persistent']` | `src/kiro_crew/dashboard/app_chat_launch.py`, `docs/app-kit/manifest-reference.md` | VERIFIED FROM SOURCE (read). 0.14.1 validator NOT RUN (Python 3.11 dataclass error) |
+| `permissions.api` `['/api/chat']` | covers `ChatEmbed` slot routes and `POST /api/chat?ws=1` | `docs/app-kit/api-reference.md`, `website/src/app-sdk/scopedApi.ts` | VERIFIED FROM SOURCE |
+| First-message POST | `useAppApi().post('/api/chat?ws=1', { message, slot, agent })` | `website/src/app-sdk/appSendWire.ts`, `website/src/chat-core/transport/sendTurn.ts` | VERIFIED FROM SOURCE. Live response NOT VERIFIED |
+| Message `renderers` | own-id renderer for context rows, `ctx.wrapper` for the native bubble | `website/src/app-sdk/messageRenderers.tsx`, `ChatEmbed.tsx` | VERIFIED FROM SOURCE. Match at runtime NOT VERIFIED |
+| `aboveComposer` | follow-up suggestion chips | `website/src/app-sdk/ChatEmbed.tsx` | VERIFIED FROM SOURCE |
+| `openChat` fallback | labelled draft flow when `createChat` or `ChatEmbed` is missing | `website/src/pages/chat/page/launchIntake.ts` | VERIFIED FROM SOURCE |
 | Agent format | `agents/debt-goblin.json` (name, model auto, description, prompt, tools) | `docs/app-kit/examples/full-app/`, `docs/app-kit/getting-started.md` | VERIFIED FROM SOURCE |
 | Skill format | `skills/debt-goblin-finance/SKILL.md` with `description` and `always` frontmatter | same docs as above | VERIFIED FROM SOURCE |
 | UI externals and module loading | Bundle imports only `react`, `react/jsx-runtime`, `@kirocrew/app-sdk`; default-export page component | `website/scripts/lib/basePath.mjs` `VENDOR_IMPORTS` (react, react-dom, react-dom/client, react/jsx-runtime, `@kirocrew/app-sdk`, `@kirocrew/app-sdk/ui`, `@tanstack/react-query`, lucide-react); `website/src/components/appBundleImport.ts` | VERIFIED FROM SOURCE |
@@ -116,6 +141,6 @@ Audited against the tag `v0.14.1` (commit `1a3278d9045a19f6122caecc93103fae1cb0d
 
 No 0.14.1 blocker was found. No feature the app uses was missing from the v0.14.1 source.
 
-Fallbacks that already exist: `src/crew/sdk.ts` feature-detects `useChatLauncher` and `useAppInfo` and shows an "agent unavailable" message when they are missing, so the non-AI features keep working on a host without them. The manual fallback is to copy the context text and paste it into a Kiro Crew chat.
+Fallbacks that already exist: `src/crew/sdk.ts` feature-detects `createChat`, `ChatEmbed`, `useAppApi`, `useChatLauncher` and `useAppInfo` and shows an "agent unavailable" message when they are missing, so the non-AI features keep working on a host without them. The manual fallback is to copy the context text and paste it into a Kiro Crew chat.
 
 The sandbox cannot run Kiro Crew, so runtime behaviour stays NOT VERIFIED.

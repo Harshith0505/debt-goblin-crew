@@ -39,14 +39,17 @@ To update a git-URL install, use the guidance the 0.14.1 installer prints (read 
 ## 5. Check list (use synthetic data only)
 
 1. Open the page, choose "Load demo data" in onboarding (fictional data). Expected: the console view and creature render.
-2. Open the Talk to Goblin tab. Expected: the exact message is shown, the send button is disabled until the consent box is ticked.
-3. Tick consent and open the chat. Expected: a draft opens in Kiro Crew chat with a fenced `debt-goblin-context` block. Check it has no merchant names.
-4. Ask "Why did you grow horns this month?". Expected: the answer quotes numbers from the block and separates calculated from hypothetical.
-5. Ask the agent to change a transaction. Expected: it refuses.
-6. Open the Haunting Report tab, copy and download the Markdown.
-7. Disable the app or stop the agent and reopen Talk to Goblin. Expected: a clear unavailable message and the other tabs still work.
-8. Check camera, microphone and Atlas globe behaviour. Known risk: MediaPipe WASM is not bundled into the single-file bundle, so camera hand tracking is expected to fall back.
-9. Take screenshots into `docs/screenshots/crew/` only if they come from the real Crew dashboard.
+2. Open the Talk to Goblin tab. Expected: a readable summary (no JSON), suggested questions, the provider disclosure, and an "Advanced" section holding the exact message. "Start conversation" is disabled until the consent box is ticked. Changing the question or a context checkbox clears consent.
+3. Tick consent and start the conversation. Expected (NOT VERIFIED until you run it): a "goblin is stirring" state, then chat bubbles inside the app page without leaving it. The first user row shows your question and a "shared a summary" chip, not raw JSON. Open Advanced first and check the message has no merchant names.
+4. Confirm the agent is the Debt Goblin agent (its persona and refusal to edit data), not a generic coding agent. If it is generic, record that `createChat` agent resolution failed.
+5. Change the budget or add a demo transaction. Expected: a "Your numbers changed" banner, disabled suggestion chips, and "Share updated summary" needing fresh consent. Typed text in the embed composer is not blocked and uses the older summary.
+6. Ask a suggested follow-up in the same conversation. Expected: the reply stays in the same chat and separates calculated spending from hypothetical savings.
+7. Ask "Why did you grow horns this month?". Expected: the answer quotes numbers from the block and separates calculated from hypothetical.
+8. Ask the agent to change a transaction. Expected: it refuses.
+9. Open the Haunting Report tab, copy and download the Markdown.
+10. Disable the app or stop the agent and reopen Talk to Goblin. Expected: a clear unavailable message and the other tabs still work.
+11. Check camera, microphone and Atlas globe behaviour. Known risk: MediaPipe WASM is not bundled into the single-file bundle, so camera hand tracking is expected to fall back.
+12. Take screenshots into `docs/screenshots/crew/` only if they come from the real Crew dashboard.
 
 ## 6. Record results
 
@@ -56,7 +59,10 @@ To update a git-URL install, use the guidance the 0.14.1 installer prints (read 
 | Install from GitHub | NOT VERIFIED | |
 | Enable and sidebar entry | NOT VERIFIED | |
 | Page mounts, styles scoped | NOT VERIFIED | |
-| Consent-gated chat draft | NOT VERIFIED | |
+| Consent-gated in-page conversation (`createChat`, `ChatEmbed`) | NOT VERIFIED | |
+| Debt Goblin agent selected, not a generic agent | NOT VERIFIED | |
+| Stale-context banner and share updated summary | NOT VERIFIED | |
+| `openChat` draft fallback | NOT VERIFIED | |
 | Agent name `debt-goblin` resolves | NOT VERIFIED | |
 | Agent refuses to change data | NOT VERIFIED | |
 | Unavailable state | NOT VERIFIED | |
