@@ -8,7 +8,7 @@ Crew edition: this repository (`main`). The audit was written on the branch `fea
 The rows below rest on four kinds of evidence. None of them is a native Kiro Crew run.
 
 1. **Shared code.** `diff -rq kiroween-src/src src` shows that everything outside `src/crew/` is byte-identical to the original. The exceptions are `src/ui/App.tsx` (`storageKey` and `extraViews` props, two extra tabs) and `src/ui/ErrorBoundary.tsx` (`storageKey` prop). The original's `deploy.test.ts` and `atlas/data/README.md` are not copied. Any behaviour implemented only in shared code therefore runs the same code in both editions.
-2. **Host source.** KiroCrew v0.14.1, read-only, at `/projects/sandbox/KiroCrew-v0.14.1`:
+2. **Host source.** Read-only, from the KiroCrew repository at tag v0.14.1 (https://github.com/kirodotdev/KiroCrew, commit 1a3278d9045a19f6122caecc93103fae1cb0d5ec):
    - `website/src/index.css`, `website/src/styles/*.css` and `website/src/tailwind-theme.css`;
    - `website/src/components/AppHost.tsx`;
    - `src/kiro_crew/dashboard/server.py` (`_BASE_CSP`) and `src/kiro_crew/dashboard/server_response_headers.py` (`_PERMISSIONS_POLICY`);

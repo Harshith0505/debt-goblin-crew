@@ -87,7 +87,7 @@ When the SDK lacks `createChat`, `ChatEmbed` or `useAppApi`, the panel falls bac
 
 ### Embedded conversation (v0.14.1)
 
-Sources are files in the v0.14.1 tree at `/projects/sandbox/KiroCrew-v0.14.1` (tag commit `1a3278d9045a19f6122caecc93103fae1cb0d5ec`). The earlier version of this flow was user-reported working in a 0.14.1 host. The final pass's changes (items 2, 6 and 7) are NOT VERIFIED in a host.
+Sources are files in the KiroCrew repository at tag v0.14.1 (https://github.com/kirodotdev/KiroCrew, commit 1a3278d9045a19f6122caecc93103fae1cb0d5ec). The earlier version of this flow was user-reported working in a 0.14.1 host. The final pass's changes (items 2, 6 and 7) are NOT VERIFIED in a host.
 
 1. Embedded chat is officially supported. `@kirocrew/app-sdk` exports `ChatEmbed`, `useChatLauncher` (with `createChat`), `useAppApi`, `MessageRenderer` and `defaultMessageRenderers` (`website/src/app-sdk/index.ts`, `ChatEmbed.tsx`, `messageRenderers.tsx`; docs in `docs/app-kit/api-reference.md`).
 2. Flow: the user consents, the app calls `createChat({ slotKey, agent: 'debt-goblin', title, memoryMode: 'temporary' })`, posts the first message with `api.post('/api/chat?ws=1', { message, slot, agent })`, then mounts `ChatEmbed` on the same slot key. The slot key is `debt-goblin-` plus a short `[a-z0-9]` id, new for each conversation (`src/crew/slot.ts`).
